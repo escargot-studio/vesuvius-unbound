@@ -27,7 +27,7 @@
 
   var css = document.createElement("style");
   css.textContent =
-    ":root{--nav-w:224px;--nav-rail:52px}" +
+    ":root{--nav-w:264px;--nav-rail:52px}" +
     ".vnav{position:fixed;z-index:50;left:0;top:0;bottom:0;width:var(--nav-rail);background:var(--surface,#fff);border-right:1px solid var(--line,#ddd);" +
     "display:flex;flex-direction:column;gap:4px;padding:10px 8px;padding-top:max(10px,env(safe-area-inset-top,0px));padding-left:max(8px,env(safe-area-inset-left,0px));transition:width .18s ease;overflow:hidden;font:15px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
     ".vnav.open{width:var(--nav-w);box-shadow:0 0 0 100vmax transparent}" +
