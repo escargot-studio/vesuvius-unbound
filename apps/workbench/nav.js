@@ -50,7 +50,7 @@
   function icon(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
   var nav = document.createElement("nav");
   nav.className = "vnav"; nav.setAttribute("aria-label", "Pages");
-  var html = '<button type="button" class="tog" aria-expanded="false" aria-controls="vnav-links">' + icon("M4 6h16M4 12h16M4 18h16") + '<span class="lbl">Scroll workbench</span></button><hr><div id="vnav-links" style="display:flex;flex-direction:column;gap:4px">';
+  var html = '<button type="button" class="tog" aria-expanded="false" aria-controls="vnav-links">' + icon("M4 6h16M4 12h16M4 18h16") + '<span class="lbl">Hide panel</span></button><hr><div id="vnav-links" style="display:flex;flex-direction:column;gap:4px">';
   links.forEach(function (l, i) {
     if (l.ext && !links[i - 1].ext) html += "<hr>";
     html += '<a href="' + l.href + '"' + (l.cur ? ' aria-current="page"' : "") + (l.ext ? ' target="_blank" rel="noopener"' : "") + ' title="' + l.label + '">' + icon(l.icon) +
