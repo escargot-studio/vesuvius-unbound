@@ -19,7 +19,7 @@
   }
   var links = [
     { href: "index.html?mode=view", label: "Explore (View only)", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", cur: viewMode },
-    { href: "index.html", label: "Workbench (Audit)", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !viewMode },
+    { href: "index.html", label: "Audit joins", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !viewMode },
     { href: "howto.html", label: "How to use it", icon: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01", cur: onHowto }
   ];
   if (pub) links.push({ href: REPO + "/blob/main/community/README.md", label: "How votes count", icon: "M5 13l4 4L19 7", ext: true },
@@ -31,7 +31,9 @@
     ".vnav{position:fixed;z-index:50;left:0;top:0;bottom:0;width:var(--nav-rail);background:var(--surface,#fff);border-right:1px solid var(--line,#ddd);" +
     "display:flex;flex-direction:column;gap:4px;padding:10px 8px;padding-top:max(10px,env(safe-area-inset-top,0px));padding-left:max(8px,env(safe-area-inset-left,0px));transition:width .18s ease;overflow:hidden;font:15px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
     ".vnav.open{width:var(--nav-w);box-shadow:0 0 0 100vmax transparent}" +
-    ".vnav button.tog{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;height:40px;padding:0 9px;border-radius:8px;cursor:pointer;color:var(--ink,#111);font-weight:650;white-space:nowrap}" +
+    ".vnav .hdr{display:flex;align-items:center;justify-content:space-between;height:40px;gap:8px}" +
+    ".vnav .ttl{font-weight:700;padding-left:9px;white-space:nowrap;overflow:hidden}.vnav:not(.open) .ttl{display:none}" +
+    ".vnav button.tog{all:unset;box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;cursor:pointer;color:var(--ink,#111)}" +
     ".vnav a{display:flex;align-items:center;gap:12px;height:40px;padding:0 9px;border-radius:8px;color:var(--ink,#111);text-decoration:none;white-space:nowrap}" +
     ".vnav a:hover,.vnav button.tog:hover{background:var(--soft,#eee)}" +
     ".vnav a[aria-current=page]{background:var(--accent-soft,#e3ecfb);color:var(--ink,#111);font-weight:650}" +
@@ -50,7 +52,8 @@
   function icon(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
   var nav = document.createElement("nav");
   nav.className = "vnav"; nav.setAttribute("aria-label", "Pages");
-  var html = '<button type="button" class="tog" aria-expanded="false" aria-controls="vnav-links">' + icon("M4 6h16M4 12h16M4 18h16") + '<span class="lbl">Hide panel</span></button><hr><div id="vnav-links" style="display:flex;flex-direction:column;gap:4px">';
+  var OPEN_ICON = "M4 6h16M4 12h16M4 18h16", HIDE_ICON = "M15 6l-6 6 6 6";
+  var html = '<div class="hdr"><span class="ttl">3D Workbench</span><button type="button" class="tog" aria-expanded="false" aria-controls="vnav-links">' + icon(OPEN_ICON) + '</button></div><hr><div id="vnav-links" style="display:flex;flex-direction:column;gap:4px">';
   links.forEach(function (l, i) {
     if (l.ext && !links[i - 1].ext) html += "<hr>";
     html += '<a href="' + l.href + '"' + (l.cur ? ' aria-current="page"' : "") + (l.ext ? ' target="_blank" rel="noopener"' : "") + ' title="' + l.label + '">' + icon(l.icon) +
@@ -65,7 +68,9 @@
   function set(o, remember) {
     open = o; nav.classList.toggle("open", o); document.body.classList.toggle("vnav-open", o);
     nav.querySelector(".tog").setAttribute("aria-expanded", String(o));
-    nav.querySelector(".tog").setAttribute("aria-label", o ? "Close the navigation panel" : "Open the navigation panel");
+    nav.querySelector(".tog").setAttribute("aria-label", o ? "Hide the panel" : "Show the panel");
+    nav.querySelector(".tog").setAttribute("title", o ? "Hide the panel" : "Show the panel");
+    nav.querySelector(".tog").innerHTML = icon(o ? HIDE_ICON : OPEN_ICON);
     if (remember && wide()) { try { localStorage.setItem(KEY, o ? "1" : "0"); } catch (e) { /* blocked */ } }
     setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 200);   // let the 3D view refit
   }
