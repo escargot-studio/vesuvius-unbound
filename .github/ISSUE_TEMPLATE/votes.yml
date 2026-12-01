@@ -1,0 +1,26 @@
+name: Send join votes
+description: Send your answers from the Scroll 3D workbench. The workbench fills this in for you.
+title: "Votes: "
+labels: ["votes"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for checking joins. The workbench has filled in your answers below; just press **Submit new issue**.
+        Your newest answer for each join replaces older ones, so sending again later is fine.
+        Votes are added up once a night. How they are counted: [community/README.md](https://github.com/escargot-studio/vesuvius-unbound/blob/main/community/README.md).
+  - type: textarea
+    id: votes
+    attributes:
+      label: Your answers
+      description: Filled in by the workbench. Please do not edit.
+      render: json
+    validations:
+      required: true
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Licence
+      options:
+        - label: I agree my answers can be published in this repository under CC BY-NC 4.0, with my GitHub name as credit.
+          required: true

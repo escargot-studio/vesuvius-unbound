@@ -6,12 +6,20 @@
 (function () {
   "use strict";
   var MARKS = [
-    { k: "right", label: "Same fibre" }, { k: "wrong", label: "Other fibre, same sheet" }, { k: "jump", label: "Jumps sheets" },
-    { k: "notpap", label: "Not papyrus" }, { k: "unsure", label: "Can't tell" }
+    { k: "right", label: "Same fibre", hint: "One continuous fibre; the tracer just broke it." },
+    { k: "wrong", label: "Wrong fibre, same wrap", hint: "Lands on a neighbouring fibre in the same sheet layer." },
+    { k: "jump", label: "Wrap jump", hint: "Crosses to another wrap of the scroll (a sheet switch)." },
+    { k: "notpap", label: "Not papyrus", hint: "Holder, air or noise, not scroll." },
+    { k: "unsure", label: "Unsure", hint: "Can't tell from these views." }
   ];
   var VALID = {}; MARKS.forEach(function (m) { VALID[m.k] = m; });
   var UM = 9.362, DIR = "blk/b0/", LS = "block-check-v1";
+  var NOPEN = document.documentElement.hasAttribute("data-no-pencil");      // the public copy of the page has no pencil
   var $ = function (id) { return document.getElementById(id); };
+  /* Optional hooks set by another script before the block loads (the community page's vote.js uses them). With none set, nothing changes.
+     order(joins): reorder the joins in place.  onShow(join): a join came on screen.  onMark(join, rec): an answer is about to be saved; rec may gain fields.
+     onRender(state): after each redraw, with { join, mark, marks, joins }. */
+  function hook(name) { var h = window.BlockHooks; return h && typeof h[name] === "function" ? h[name] : null; }
   var mm = function (v) { return (v * UM / 1000).toFixed(2); };
   var view = null, D = null, idx = 0, marks = {}, labels = {}, turn = 1, picked = null, db = null, ready = false, started = false, chain = {};
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -73,9 +81,10 @@
     if (!D) return;
     var j = D.joins[idx], m = marks[j.key], L = byId();
     $("bk-title").textContent = "Join " + (idx + 1) + " of " + D.joins.length;
-    $("bk-fam").textContent = j.f === "H" ? "Runs around the roll" : "Runs along the roll";
-    $("bk-gap").textContent = "Gap " + mm(j.gap) + " mm";
-    $("bk-dep").textContent = mm(Math.max(j.dep, 0)) + " mm below the surface";
+    $("bk-fam").textContent = j.f === "H" ? "Horizontal fibre" : "Vertical fibre";
+    $("bk-fam").title = j.f === "H" ? "Runs around the roll" : "Runs along the roll";
+    $("bk-gap").textContent = "Gap " + mm(j.gap) + " mm (" + Math.round(j.gap) + " voxels)";
+    $("bk-dep").textContent = "Depth " + mm(Math.max(j.dep, 0)) + " mm from the outer surface";
     $("bk-ids").textContent = "Strands " + j.a + " and " + j.b;
     var lv = joinVerdict(j, L); $("bk-lab").textContent = lv; $("bk-lab").hidden = !lv;
     Array.prototype.forEach.call(document.querySelectorAll("#bk-answers .ans"), function (b) { b.setAttribute("aria-pressed", String(!!m && m.mark === b.dataset.k)); b.disabled = !ready; });
@@ -107,11 +116,13 @@
     lines.push("", "block\tstrand_a\tend_a\tstrand_b\tend_b\tgap_mm\tmark\tnote");
     D.joins.forEach(function (q) { var mk = marks[q.key]; if (mk) lines.push([D.meta.block, q.a, q.ae ? "end" : "start", q.b, q.be ? "end" : "start", mm(q.gap), mk.mark, (mk.note || "").replace(/\s+/g, " ")].join("\t")); });
     $("bk-dump").value = lines.join("\n");
+    if (hook("onRender")) hook("onRender")({ join: j, mark: m || null, marks: marks, joins: D.joins });
     touch();
   }
   function go(i, fly) {
     if (!D || i < 0 || i >= D.joins.length) return;
     setNote(); idx = i; picked = null; view.select(i, fly); lsSet(LS + "-at", String(i)); render(true);
+    if (hook("onShow")) hook("onShow")(D.joins[i]);
   }
   function setMark(k) {
     if (!ready || !D) return;
@@ -119,6 +130,7 @@
     marks = Object.assign({}, marks);
     if (cur && cur.mark === k) { delete marks[j.key]; view.setMarks(marks); render(true); save("block_checks", j.key, null); return; }
     var rec = { block: D.meta.block, scan: D.meta.scan, fibre_set: D.meta.fibre_set, a: j.a, ae: j.ae, b: j.b, be: j.be, mark: k, note: cur && cur.note ? cur.note : "", at: Date.now() };
+    if (hook("onMark")) hook("onMark")(j, rec, cur);
     marks[j.key] = rec; view.setMarks(marks); render(false); save("block_checks", j.key, rec);
   }
   function setNote() {
@@ -136,7 +148,7 @@
   }
   function cleanMark(v) {
     if (!v || typeof v.mark !== "string" || !VALID[v.mark]) return null;
-    return { block: String(v.block || ""), scan: String(v.scan || ""), fibre_set: String(v.fibre_set || ""), a: +v.a, ae: +v.ae, b: +v.b, be: +v.be, mark: v.mark, note: typeof v.note === "string" ? v.note.slice(0, 300) : "", at: +v.at || 0 };
+    return { block: String(v.block || ""), scan: String(v.scan || ""), fibre_set: String(v.fibre_set || ""), a: +v.a, ae: +v.ae, b: +v.b, be: +v.be, mark: v.mark, note: typeof v.note === "string" ? v.note.slice(0, 300) : "", at: +v.at || 0, ms: +v.ms || 0 };
   }
   function cleanLabels(v) {
     var out = {}; if (!v || typeof v.turns !== "object" || !v.turns) return out;
@@ -189,7 +201,8 @@
     MARKS.forEach(function (m, i) {
       var b = document.createElement("button"); b.type = "button"; b.className = "ans"; b.dataset.k = m.k; b.setAttribute("aria-pressed", "false"); b.disabled = true;
       var k = document.createElement("kbd"); k.textContent = String(i + 1); var l = document.createElement("b"); l.textContent = m.label;
-      b.appendChild(k); b.appendChild(l); b.addEventListener("click", function () { setMark(m.k); }); box.appendChild(b);
+      var h = document.createElement("small"); h.textContent = m.hint;
+      b.appendChild(k); b.appendChild(l); b.appendChild(h); b.addEventListener("click", function () { setMark(m.k); }); box.appendChild(b);
     });
     view.onBodies(function (ok) { if (!ok) $("b3body").checked = false; });
     [["b3col", "col"], ["b3p0", "p0"], ["b3p1", "p1"], ["b3local", "local"], ["b3hide", "hideLabelled"], ["b3body", "bodies"]].forEach(function (p) {
@@ -235,7 +248,7 @@
       if (document.body.dataset.tab !== "block" || !D || e.metaKey || e.ctrlKey || e.altKey) return;
       var tag = e.target && e.target.tagName;
       if (tag === "INPUT" && e.target.type === "text" || tag === "TEXTAREA" || tag === "SELECT") { if (e.key === "Enter") e.target.blur(); return; }
-      if (e.key === "p" || e.key === "P") { $("b3pen").click(); e.preventDefault(); return; }
+      if (e.key === "p" || e.key === "P") { if (NOPEN) return; $("b3pen").click(); e.preventDefault(); return; }
       if (e.target === $("b3") && !(e.key >= "1" && e.key <= "5")) return;      // the 3D view uses the arrows and + - itself
       if (e.key >= "1" && e.key <= "5") { setMark(MARKS[+e.key - 1].k); e.preventDefault(); }
       else if (e.key === "ArrowRight") { go(idx + 1); e.preventDefault(); }
@@ -243,6 +256,7 @@
     });
     view.load(DIR, function (d) {
       D = d;
+      if (hook("order")) hook("order")(d.joins);
       var me = d.meta, ids = {}; d.pieces.forEach(function (p) { ids[p.id] = 1; });
       $("bk-what").textContent = "Block 1 is a slab of the outer edge of PHerc. 1545: " + mm(2 * me.audit_half) + " mm along the edge, " + mm(2 * me.audit_half) + " mm high, and the outer " + mm(me.audit_depth[1]) +
         " mm of papyrus (the yellow box). It holds " + d.joins.length + " joins made by the simple rule, in order from the surface inwards. Around it, " + Object.keys(ids).length + " traced strands are shown for context.";
@@ -250,6 +264,7 @@
       d.joins.forEach(function (j, i) { var b = document.createElement("button"); b.type = "button"; b.className = "navb"; b.textContent = String(i + 1); b.addEventListener("click", function () { go(i); }); grid.appendChild(b); });
       var at = parseInt(lsGet(LS + "-at") || "0", 10); idx = at >= 0 && at < d.joins.length ? at : 0;
       view.select(idx, true); render(true); status("Loading saved answers…");
+      if (hook("onShow")) hook("onShow")(d.joins[idx]);
       if (window.JC) connect(); else document.addEventListener("jc-db", connect, { once: true });
     });
   }

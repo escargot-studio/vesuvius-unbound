@@ -1,0 +1,79 @@
+/* Left navigation panel shared by the workbench and the how-to page. Collapsible; the choice is remembered in this browser.
+   Wide screens: the panel sits beside the page and pushes it right. Narrow screens: it opens over the page and starts closed. */
+(function () {
+  "use strict";
+  var KEY = "vc-nav-open", REPO = "https://github.com/escargot-studio/vesuvius-unbound";
+  var here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+  var onHowto = here.indexOf("howto") === 0;
+  var pub = !window.claude;
+  /* Two modes of the same page: ?mode=view explores the scroll only; the default audits joins.
+     View mode hides everything marked .audit-only and switches off the answer keys, so nothing can be marked by accident. */
+  var params = new URLSearchParams(location.search), viewMode = !onHowto && params.get("mode") === "view";
+  if (viewMode) {
+    document.documentElement.setAttribute("data-mode", "view");
+    window.addEventListener("keydown", function (e) {
+      var t = e.target && e.target.tagName;
+      if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return;
+      if ((e.key >= "1" && e.key <= "5") || ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.target && e.target.id === "b3"))) e.stopImmediatePropagation();
+    }, true);
+  }
+  var links = [
+    { href: "index.html?mode=view", label: "Explore the scroll", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", cur: viewMode },
+    { href: "index.html", label: "Audit joins", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !viewMode },
+    { href: "howto.html", label: "How to use it", icon: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01", cur: onHowto }
+  ];
+  if (pub) links.push({ href: REPO + "/blob/main/community/README.md", label: "How votes count", icon: "M5 13l4 4L19 7", ext: true },
+                      { href: REPO, label: "Code on GitHub", icon: "M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14", ext: true });
+
+  var css = document.createElement("style");
+  css.textContent =
+    ":root{--nav-w:224px;--nav-rail:52px}" +
+    ".vnav{position:fixed;z-index:50;left:0;top:0;bottom:0;width:var(--nav-rail);background:var(--surface,#fff);border-right:1px solid var(--line,#ddd);" +
+    "display:flex;flex-direction:column;gap:4px;padding:10px 8px;padding-top:max(10px,env(safe-area-inset-top,0px));padding-left:max(8px,env(safe-area-inset-left,0px));transition:width .18s ease;overflow:hidden;font:15px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+    ".vnav.open{width:var(--nav-w);box-shadow:0 0 0 100vmax transparent}" +
+    ".vnav button.tog{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;height:40px;padding:0 9px;border-radius:8px;cursor:pointer;color:var(--ink,#111);font-weight:650;white-space:nowrap}" +
+    ".vnav a{display:flex;align-items:center;gap:12px;height:40px;padding:0 9px;border-radius:8px;color:var(--ink,#111);text-decoration:none;white-space:nowrap}" +
+    ".vnav a:hover,.vnav button.tog:hover{background:var(--soft,#eee)}" +
+    ".vnav a[aria-current=page]{background:var(--accent-soft,#e3ecfb);color:var(--ink,#111);font-weight:650}" +
+    ".vnav a:focus-visible,.vnav button.tog:focus-visible{outline:2px solid var(--accent,#1b5fc4);outline-offset:-2px}" +
+    ".vnav svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
+    ".vnav .lbl{opacity:0;transition:opacity .12s}.vnav.open .lbl{opacity:1}" +
+    ".vnav hr{border:0;border-top:1px solid var(--line,#ddd);margin:6px 4px;width:auto}" +
+    ".vnav .ext{font-size:.8em;color:var(--muted,#666)}" +
+    "html[data-mode=view] .audit-only,html[data-mode=view] .judges{display:none!important}" +
+    "body.has-vnav{padding-left:var(--nav-rail);transition:padding-left .18s ease}" +
+    "@media (min-width:1000px){body.has-vnav.vnav-open{padding-left:var(--nav-w)}}" +
+    "@media (max-width:999px){.vnav.open{box-shadow:4px 0 24px rgba(0,0,0,.25)}}" +
+    "@media (max-width:560px){body.has-vnav{padding-left:0}.vnav:not(.open){bottom:auto;height:auto;border:1px solid var(--line,#ddd);border-left:0;border-radius:0 10px 10px 0;padding:6px}.vnav:not(.open) a,.vnav:not(.open) hr{display:none}}";
+  document.head.appendChild(css);
+
+  function icon(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+  var nav = document.createElement("nav");
+  nav.className = "vnav"; nav.setAttribute("aria-label", "Pages");
+  var html = '<button type="button" class="tog" aria-expanded="false" aria-controls="vnav-links">' + icon("M4 6h16M4 12h16M4 18h16") + '<span class="lbl">Scroll workbench</span></button><hr><div id="vnav-links" style="display:flex;flex-direction:column;gap:4px">';
+  links.forEach(function (l, i) {
+    if (l.ext && !links[i - 1].ext) html += "<hr>";
+    html += '<a href="' + l.href + '"' + (l.cur ? ' aria-current="page"' : "") + (l.ext ? ' target="_blank" rel="noopener"' : "") + ' title="' + l.label + '">' + icon(l.icon) +
+      '<span class="lbl">' + l.label + (l.ext ? ' <span class="ext">↗</span>' : "") + "</span></a>";
+  });
+  nav.innerHTML = html + "</div>";
+
+  function wide() { return window.matchMedia("(min-width:1000px)").matches; }
+  var saved = null; try { saved = localStorage.getItem(KEY); } catch (e) { /* blocked */ }
+  var open = saved === null ? wide() : saved === "1";
+  if (!wide()) open = false;                       // on small screens start closed, so the page is not covered
+  function set(o, remember) {
+    open = o; nav.classList.toggle("open", o); document.body.classList.toggle("vnav-open", o);
+    nav.querySelector(".tog").setAttribute("aria-expanded", String(o));
+    nav.querySelector(".tog").setAttribute("aria-label", o ? "Close the navigation panel" : "Open the navigation panel");
+    if (remember && wide()) { try { localStorage.setItem(KEY, o ? "1" : "0"); } catch (e) { /* blocked */ } }
+    setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 200);   // let the 3D view refit
+  }
+  function mount() {
+    document.body.classList.add("has-vnav"); document.body.insertBefore(nav, document.body.firstChild); set(open, false);
+    nav.querySelector(".tog").addEventListener("click", function () { set(!open, true); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && open && !wide()) set(false, false); });
+    document.addEventListener("click", function (e) { if (open && !wide() && !nav.contains(e.target)) set(false, false); });
+  }
+  if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
+})();

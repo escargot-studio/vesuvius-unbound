@@ -1,0 +1,34 @@
+name: Nightly vote tally
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: read
+concurrency: tally
+jobs:
+  tally:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Count votes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOLD_JOINS: ${{ secrets.GOLD_JOINS }}
+          MODEL_JOINS: ${{ secrets.MODEL_JOINS }}
+        run: python3 -I community/tally.py
+      - name: Publish the tally
+        run: |
+          if git status --porcelain community | grep -q .; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add community/tally.json community/CONTRIBUTORS.md
+            git commit -m "Nightly vote tally"
+            git push
+          else
+            echo "No change"
+          fi

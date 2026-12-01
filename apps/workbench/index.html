@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-no-pencil>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -90,6 +90,13 @@ kbd{font:600 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid
 .depth{color:var(--muted);font-variant-numeric:tabular-nums;min-width:11.5em}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:.85rem;margin-top:10px}
 .legend span{white-space:nowrap}
+.panel{margin-top:10px;border-top:1px solid var(--line)}
+.panel .tools{margin-top:0;padding:8px 0;border-bottom:1px solid var(--soft);gap:8px 18px}
+.gl{flex:0 0 3.2em;color:var(--muted);font-size:.78rem;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.more>summary{cursor:pointer;padding:8px 0;color:var(--muted);font-size:.88rem;font-weight:600}
+.more[open]>summary{border-bottom:1px solid var(--soft)}
+[data-no-pencil] .pen-only{display:none!important}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;margin-right:6px}
 .ring{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:11px;height:11px;border:2px solid var(--good);vertical-align:middle;margin-right:6px}
@@ -105,6 +112,9 @@ kbd{font:600 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid
 .note{display:flex;gap:10px;align-items:center;margin-top:12px}
 .note input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
 .navrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.votecard .ask{margin:10px 0 8px;font-weight:650}
+.votecard .navrow{margin-top:10px}
+.votecard .note{flex:1 1 240px;margin-top:0}
 .btn{font:inherit;color:inherit;background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
 .btn:hover{border-color:var(--accent)}
@@ -144,22 +154,32 @@ textarea{width:100%;min-height:150px;font:12px/1.4 ui-monospace,SFMono-Regular,M
         <h1>Edge block 1</h1>
         <p class="lede" id="bk-what">Loading the block…</p>
       </div>
-      <div class="prog" aria-live="polite">
+      <div class="prog audit-only" aria-live="polite">
         <div><b id="bk-done">0 joins checked</b></div>
         <div class="status" id="bk-status">Loading…</div>
       </div>
     </div>
-    <div class="card">
+    <div class="card votecard audit-only">
       <div class="casehead">
         <h2 id="bk-title">Join</h2>
         <span class="chip" id="bk-fam"></span><span class="chip" id="bk-gap"></span><span class="chip" id="bk-dep"></span><span class="chip" id="bk-ids"></span><span class="chip warn" id="bk-lab" hidden></span>
       </div>
+      <p class="ask">Is this the same fibre?</p>
+      <div class="answers" id="bk-answers"></div>
+      <div class="navrow">
+        <button class="btn" id="bk-prev" type="button">← Previous</button>
+        <button class="btn primary" id="bk-next" type="button">Next →</button>
+        <button class="btn" id="bk-nextopen" type="button">Next unchecked</button>
+        <div class="note"><label for="bk-note">Note</label><input id="bk-note" type="text" maxlength="300" placeholder="Optional, for anything odd" autocomplete="off"></div>
+      </div>
+    </div>
+    <div class="card">
       <figure class="view v3">
-        <figcaption><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to pick it. With the pencil on, one finger draws and two fingers still zoom and slide. The yellow box is the part being audited; the dots are the other joins.</span></figcaption>
+        <figcaption><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to pick it.<span class="pen-only"> With the pencil on, one finger draws and two fingers still zoom and slide.</span> The yellow box is the part being audited; the dots are the other joins.</span></figcaption>
         <div class="c3wrap">
           <canvas id="b3" tabindex="0" aria-label="3D view of the edge block: traced strands over the raw scan"></canvas>
           <canvas id="b3ink" class="ink" aria-hidden="true"></canvas>
-          <div class="c3pen" role="group" aria-label="Pencil">
+          <div class="c3pen pen-only" role="group" aria-label="Pencil">
             <button type="button" id="b3pen" aria-pressed="false">✎ Pencil</button>
             <button type="button" id="b3undo" disabled>Undo</button>
             <button type="button" id="b3wipe" disabled>Clear</button>
@@ -168,44 +188,47 @@ textarea{width:100%;min-height:150px;font:12px/1.4 ui-monospace,SFMono-Regular,M
           <div class="c3zoom"><button type="button" id="b3in" aria-label="Zoom in">+</button><button type="button" id="b3out" aria-label="Zoom out">−</button></div>
           <p class="c3msg" id="bk-msg" role="status"></p>
         </div>
-        <div class="legend">
-          <span><i class="sw" style="background:#ff3cc8"></i>thick pink, pink ball: the piece that ends</span>
-          <span><i class="sw" style="background:#78ff78"></i>thick green, green ball: the piece the rule would join</span>
-          <span><i class="sw" style="background:#fff;border:1px solid #888"></i>white link: the join</span>
-          <span><i class="sw" style="background:var(--fh)"></i><i class="sw" style="background:var(--fv)"></i>orange, blue: pieces touching the two</span>
-          <span><i class="sw" style="background:#ffe84d"></i>yellow: the strand you picked</span>
-          <span><i class="sw dots"></i>dotted violet: your pencil (notes only, never data)</span>
+        <div class="legend" aria-label="Colour key">
+          <span><i class="sw" style="background:#ff3cc8"></i>ends here</span>
+          <span><i class="sw" style="background:#78ff78"></i>would join</span>
+          <span><i class="sw" style="background:#fff;border:1px solid #888"></i>the join</span>
+          <span><i class="sw" style="background:var(--fh)"></i><i class="sw" style="background:var(--fv)"></i>touching the pair</span>
+          <span><i class="sw" style="background:#ffe84d"></i>picked</span>
+          <span class="pen-only"><i class="sw dots"></i>your pencil (notes only)</span>
         </div>
-        <div class="tools">
-          <label><input type="checkbox" id="b3col" checked> Strands</label>
-          <label><input type="checkbox" id="b3body"> Fibre bodies</label>
-          <label><input type="checkbox" id="b3ink-on" checked> Pencil notes</label>
-          <label>Colours <select id="b3mode"><option value="focus">grey, join in colour</option><option value="turn">by turn label</option><option value="depth">by depth</option><option value="family">by direction</option><option value="piece">one per piece</option></select></label>
-          <label><input type="checkbox" id="b3local" checked> Scan through this join</label>
-          <label><input type="checkbox" id="b3p0" checked> Scan, cut across</label>
-          <label><input type="checkbox" id="b3p1" checked> Scan, cut upright</label>
-          <label>Scan strength <input type="range" id="b3alpha" min="15" max="100" step="5" value="100"></label>
-        </div>
-        <div class="tools">
-          <label>Peel from the outer edge in <input type="range" id="b3peel" min="0" max="1000" step="1" value="0" style="width:min(46vw,340px)"></label>
-          <span class="seg"><button type="button" id="b3less" aria-label="Peel a little less">−</button><button type="button" id="b3more" aria-label="Peel a little more">+</button></span>
-          <span class="depth" id="b3peeltxt">nothing lifted</span>
-          <label>Spread of lifted layers <input type="range" id="b3gain" min="1" max="20" step="0.5" value="4"></label>
-          <span class="seg" role="group" aria-label="Camera"><button type="button" data-v="join">Go to this join</button><button type="button" data-v="home">Whole block</button><button type="button" data-v="side">Side on</button><button type="button" data-v="top">From outside</button></span>
+        <div class="panel">
+          <div class="tools">
+            <span class="gl">View</span>
+            <span class="seg" role="group" aria-label="Camera"><button type="button" data-v="join">This join</button><button type="button" data-v="home">Whole block</button><button type="button" data-v="side">Side on</button><button type="button" data-v="top">From outside</button></span>
+            <label><input type="checkbox" id="b3body"> Fibre bodies</label>
+            <label>Colours <select id="b3mode"><option value="focus">grey, join in colour</option><option value="turn">by turn label</option><option value="depth">by depth</option><option value="family">by direction</option><option value="piece">one per piece</option></select></label>
+          </div>
+          <div class="tools">
+            <span class="gl">Peel</span>
+            <label><span class="sr">Peel from the outer edge in</span><input type="range" id="b3peel" min="0" max="1000" step="1" value="0" style="width:min(46vw,300px)"></label>
+            <span class="seg"><button type="button" id="b3less" aria-label="Peel a little less">−</button><button type="button" id="b3more" aria-label="Peel a little more">+</button></span>
+            <span class="depth" id="b3peeltxt">nothing lifted</span>
+            <label>Spread <input type="range" id="b3gain" min="1" max="20" step="0.5" value="4" aria-label="Spread of lifted layers"></label>
+          </div>
+          <details class="more" id="b3more-opts">
+            <summary>More display options</summary>
+            <div class="tools">
+              <span class="gl">Show</span>
+              <label><input type="checkbox" id="b3col" checked> Strands</label>
+              <label class="pen-only"><input type="checkbox" id="b3ink-on" checked> Pencil notes</label>
+            </div>
+            <div class="tools">
+              <span class="gl">Scan</span>
+              <label><input type="checkbox" id="b3local" checked> Through this join</label>
+              <label><input type="checkbox" id="b3p0" checked> Cut across</label>
+              <label><input type="checkbox" id="b3p1" checked> Cut upright</label>
+              <label>Strength <input type="range" id="b3alpha" min="15" max="100" step="5" value="100"></label>
+            </div>
+          </details>
         </div>
       </figure>
     </div>
-    <div class="card">
-      <h2>Is this the same fibre?</h2>
-      <div class="answers" id="bk-answers"></div>
-      <div class="note"><label for="bk-note">Note</label><input id="bk-note" type="text" maxlength="300" placeholder="Optional, for anything odd" autocomplete="off"></div>
-      <div class="navrow">
-        <button class="btn" id="bk-prev" type="button">← Previous</button>
-        <button class="btn primary" id="bk-next" type="button">Next →</button>
-        <button class="btn" id="bk-nextopen" type="button">Next unchecked</button>
-      </div>
-    </div>
-    <div class="card">
+    <div class="card audit-only">
       <h2>Label strands by turn, from the edge in</h2>
       <p class="lede" style="margin-bottom:10px">Pull the peel until only the outermost layer has lifted, then label what lifted as turn 1. Pull further for turn 2. A strand's side comes from its direction, so the turn is the only thing to set. Two layers in a row with the same direction mean a layer was missed.</p>
       <div class="tools">
@@ -222,7 +245,7 @@ textarea{width:100%;min-height:150px;font:12px/1.4 ui-monospace,SFMono-Regular,M
       <p class="status" id="bk-turninfo"></p>
       <p class="status" id="bk-labsum"></p>
     </div>
-    <div class="split">
+    <div class="split audit-only">
       <div class="card"><h2>Joins in this block</h2><div class="grid" id="bk-grid"></div></div>
       <div class="card"><h2>Labels and answers as text</h2><textarea id="bk-dump" readonly aria-label="Labels and answers as tab-separated text"></textarea></div>
     </div>
@@ -232,6 +255,8 @@ textarea{width:100%;min-height:150px;font:12px/1.4 ui-monospace,SFMono-Regular,M
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="v3d.js"></script>
+<script src="vote.js"></script>
+<script src="nav.js"></script>
 <script src="block.js"></script>
 <script>
 (function () {

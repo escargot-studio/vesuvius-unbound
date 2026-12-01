@@ -1,0 +1,3 @@
+{
+ "_comment": "The maintainer's decisions on joins, which always win over the vote. Key = join key as in tally.json, value = one of right, wrong, jump, notpap, unsure. Remove a line to hand the join back to the vote."
+}

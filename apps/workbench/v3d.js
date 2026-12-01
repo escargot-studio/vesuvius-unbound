@@ -417,7 +417,7 @@
         var o = new Float32Array(g.attributes.position.count); o.fill(e[1]); g.setAttribute("off", new T.BufferAttribute(o, 1));
         var b = new T.Mesh(g, addPeel(new T.MeshBasicMaterial({ color: e[2], depthTest: false, transparent: true }), u)); b.frustumCulled = false; b.renderOrder = 11; curGroup.add(b);
       });
-      var JH = D.meta.join_half, ax = j.fr.map(V), nn = ("000" + i).slice(-4);
+      var JH = D.meta.join_half, ax = j.fr.map(V), nn = ("000" + (j.i != null ? j.i : i)).slice(-4);   // j.i: the join's place in block.json, so a reordered list keeps its pictures
       [["s", ax[0], ax[2]], ["f", ax[0], ax[1]]].forEach(function (s) {       // the full-detail scan through this gap: side cut and face cut
         var m = texPlane(quad(cc, s[1], s[2], [-JH, JH], [-JH, JH], 16), base + "j" + nn + s[0] + ".jpg"); m.userData.scan = true; m.renderOrder = 3; curGroup.add(m);
       });
