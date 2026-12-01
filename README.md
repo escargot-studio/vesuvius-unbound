@@ -10,7 +10,7 @@ This repository starts with one tool, the **Scroll 3D workbench**. More will be 
 
 **Open the workbench: https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/**
 
-No sign-up is needed to look around. Use **Explore the scroll** to look, or **Audit joins** to check joins in 3D, then press **Send through GitHub** at the bottom of the page to send your answers as a GitHub issue. Votes are added up once a night; a join only counts as checked when enough careful voters agree, and nothing changes the data automatically. Guide: [How to use the workbench](https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/howto.html). Rules: [community/README.md](community/README.md). Thank you to everyone in [CONTRIBUTORS](community/CONTRIBUTORS.md).
+No sign-up is needed to look around. Use **View only** to look around, or **Workbench (Audit mode)** to check joins in 3D, then press **Send through GitHub** at the bottom of the page to send your answers as a GitHub issue. Votes are added up once a night; a join only counts as checked when enough careful voters agree, and nothing changes the data automatically. Guide: [How to use the workbench](https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/howto.html). Rules: [community/README.md](community/README.md). Thank you to everyone in [CONTRIBUTORS](community/CONTRIBUTORS.md).
 
 ## The workbench in one paragraph
 

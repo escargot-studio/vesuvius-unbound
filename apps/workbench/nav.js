@@ -18,8 +18,8 @@
     }, true);
   }
   var links = [
-    { href: "index.html?mode=view", label: "Explore the scroll", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", cur: viewMode },
-    { href: "index.html", label: "Audit joins", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !viewMode },
+    { href: "index.html?mode=view", label: "View only", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", cur: viewMode },
+    { href: "index.html", label: "Workbench (Audit mode)", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !viewMode },
     { href: "howto.html", label: "How to use it", icon: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01", cur: onHowto }
   ];
   if (pub) links.push({ href: REPO + "/blob/main/community/README.md", label: "How votes count", icon: "M5 13l4 4L19 7", ext: true },
