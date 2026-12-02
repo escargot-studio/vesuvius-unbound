@@ -353,7 +353,11 @@
     var vw = new Viewer(canvas, { home: home, near: 2, far: 60000 });
     var st = { col: true, p0: true, p1: true, local: true, colour: "focus", alpha: 1, peel: 0, bodies: false, gain: 4, guide: true };      // guide: show the join being audited and the dots of the other joins (off in Explore)
     var D = null, M = null, group = null, others = null, cur = -1, curGroup = null, dots = null, sel = null, selHalo = null, own = {}, want = 0, planes = {}, omMin = 0, omMax = 1;
-    var loader = new T.TextureLoader(), onPick = null, base = "", marks = {}, modes = {}, hideFn = null, bodies = null, bodyLab = null, bodyState = "none", onBodies = null;
+    var loader = new T.TextureLoader(), onPick = null, base = "", marks = {}, modes = {}, hideFn = null, hides = [], bodies = null, bodyLab = null, bodyState = "none", bodyGone = "", onBodies = null;
+    /* A block file's address. Blocks kept in the page's asset store (the 10 mm boxes, blocks.js) name each file by its own
+       address (BlockSource.file); every other block reads base + name. BlockSource.inline holds small files kept in the list. */
+    function src(name) { var S = window.BlockSource; return S && S.files && S.files[name] ? S.files[name] : base + name; }
+    function inline(name) { var S = window.BlockSource; return S && S.inl && S.inl[name] ? S.inl[name] : null; }
     /* A module can change what the peel lifts by (peelBy: a function from a piece to its peel coordinate, or null for the
        piece's own depth `d`). sheets.js gives every strand of one wrap the same coordinate, so a wrap lifts as one sheet. */
     var peelFn = null, byId = {};
@@ -366,9 +370,34 @@
     function V(p) { return [p[0], p[1], -p[2]]; }                    // local (t, n, z) -> view
     function om(x, y, z) { return x * M.x + y * M.y + z * M.z; }      // outward coordinate of a view-space point
     function lift(o) { return u.gain.value * Math.max(0, o - u.thr.value); }
+    /* The camera rides with the join on show. A lifted strand moves along the sheet normal M (the shader's uDir), so the
+       join's place on screen is its centre plus M times its lift. aim() points the camera there; follow() moves the target
+       by however far the join has moved since (peel slider, spread, another peel coordinate), so the join stays in frame. */
+    var aimL = 0;
+    function joinLift() {
+      if (cur < 0 || !D) return 0;
+      var j = D.joins[cur], jo = joinOff(j), c = V(j.c);
+      return lift(jo != null ? jo : om(c[0], c[1], c[2]));
+    }
+    function aim() {
+      if (cur < 0 || !D) return false;
+      var c = V(D.joins[cur].c), l = joinLift();
+      vw.o.target.set(c[0] + M.x * l, c[1] + M.y * l, c[2] + M.z * l); aimL = l; return true;
+    }
+    function pairSpan() {        // how far apart the two ends of the join on show are drawn (each end lifts with its own strand)
+      if (cur < 0 || !D) return 0;
+      var j = D.joins[cur], a = byId[j.a], b = byId[j.b], pa = V(j.pa), pb = V(j.pb);
+      var dl = (a ? lift(offOf(a)) : 0) - (b ? lift(offOf(b)) : 0);
+      return Math.hypot(pa[0] - pb[0] + M.x * dl, pa[1] - pb[1] + M.y * dl, pa[2] - pb[2] + M.z * dl);
+    }
+    function follow() {
+      var l = joinLift(), dl = l - aimL;
+      if (dl) { vw.o.target.x += M.x * dl; vw.o.target.y += M.y * dl; vw.o.target.z += M.z * dl; aimL = l; }
+    }
     /* Optional modules can add colour modes (addColour: a function from a piece to [colour, tube radius]) and hide some
-       strands (setHide: a function from a piece to true or false). turns.js uses both for its turn labels. */
-    function hidden(pc) { return !!(hideFn && hideFn(pc)); }
+       strands (setHide: a function from a piece to true or false; addHide adds another). turns.js uses both for its turn labels. */
+    function gone(pc) { for (var h = 0; h < hides.length; h++) if (hides[h](pc)) return true; return false; }
+    function hidden(pc) { return !!(hideFn && hideFn(pc)) || gone(pc); }
     function paint(pc, mode) {      // colour and tube radius of one piece in a colour mode
       var c, r = 1.0;
       if (modes[mode]) { var x = modes[mode](pc); c = x[0] || GREY; r = x[1] || 1.0; }
@@ -401,6 +430,15 @@
       });
       for (k = 0; k < bodyLab.length; k++) { c = per[bodyLab[k]] || GREY; col[3 * k] = c[0]; col[3 * k + 1] = c[1]; col[3 * k + 2] = c[2]; }
       bodies.geometry.attributes.color.needsUpdate = true;
+      /* Strands hidden through addHide leave the body mesh altogether (setHide's stay as dark shapes, as before):
+         the mesh keeps its full list of triangles and draws the ones whose strand is still there. */
+      var out = [], sig; D.pieces.forEach(function (pc, i) { if (gone(pc) && !(j && (pc.id === j.a || pc.id === j.b))) out.push(i); }); sig = out.join(",");
+      if (sig === bodyGone) return; bodyGone = sig;
+      var full = bodies.userData.idx, g = bodies.geometry;
+      if (!out.length) { g.setIndex(new T.BufferAttribute(full, 1)); return; }
+      var skip = new Uint8Array(D.pieces.length), keep = new full.constructor(full.length), m = 0; out.forEach(function (i) { skip[i] = 1; });
+      for (k = 0; k < full.length; k += 3) if (!skip[bodyLab[full[k]]]) { keep[m++] = full[k]; keep[m++] = full[k + 1]; keep[m++] = full[k + 2]; }
+      g.setIndex(new T.BufferAttribute(keep.subarray(0, m), 1));
     }
     /* Soft contact shadows, worked out once when the bodies load (so they cost nothing while drawing): for every corner of the
        mesh, look outwards from the surface along five directions for up to 12 voxels; another strand found close by darkens
@@ -443,9 +481,13 @@
       return ao;
     }
     function loadBodies() {
-      if (bodyState !== "none") return; bodyState = "loading"; if (onState) onState("Loading the fibre bodies…");
+      if (bodyState !== "none") return;
+      if (window.BlockSource && window.BlockSource.noBodies) {      // a block with no grown bodies (the 10 mm boxes): every strand a flat ribbon
+        bodyState = "ready"; if (others) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); } apply(); return;
+      }
+      bodyState = "loading"; if (onState) onState("Loading the fibre bodies…");
       var meta;
-      fetch(base + "bodies.json").then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+      fetch(src("bodies.json")).then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
         .then(function (m) {
           meta = m; var bin = atob(m.b64), n = bin.length, bytes = new Uint8Array(n), i; m.b64 = null;
           for (i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
@@ -479,7 +521,7 @@
             sh.vertexShader = "attribute float ao;\nvarying float vAo;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvAo = mix(ao, 1.0, clamp(uGain * max(0.0, off - uThr) / 30.0, 0.0, 1.0));");
             sh.fragmentShader = "varying float vAo;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vAo;");
           };
-          bodies = new T.Mesh(g, bm); bodies.frustumCulled = false;
+          bodies = new T.Mesh(g, bm); bodies.frustumCulled = false; bodies.userData.idx = idx; bodyGone = "";
           group.getObjectByName("fibres").add(bodies); bodyState = "ready"; bodyColours(); others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); if (onState) onState(""); apply();
         }).catch(function () { bodyState = "none"; st.bodies = false; if (onState) onState("The fibre bodies could not be loaded."); if (onBodies) onBodies(false); });
     }
@@ -564,11 +606,39 @@
       geom.setAttribute("off", new T.BufferAttribute(off, 1));
       var mat = dimPeeled(new T.MeshBasicMaterial({ color: 0x222224, side: T.DoubleSide }));
       var m = new T.Mesh(geom, mat); m.frustumCulled = false; m.renderOrder = 2;
-      loader.load(url, function (tex) {
-        tex.flipY = false; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-        mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true; vw.draw();
+      Promise.resolve(url).then(function (u) {
+        loader.load(u, function (tex) {
+          tex.flipY = false; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+          mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true; vw.draw();
+        });
       });
       return m;
+    }
+    /* A join picture. Blocks from the block set keep their join pictures packed in one file (joins.bin, with joins.json
+       giving each picture's place in it); window.BlockSource.pack says so (blocks.js). The pack comes down once, the
+       first time a join is shown, and each picture is cut out of it. Without a pack: one file per picture, as block 1. */
+    var pack = null;
+    function joinPic(name) {
+      if (!(window.BlockSource && window.BlockSource.pack)) return base + name;
+      if (!pack) {
+        pack = Promise.all([
+          inline("joins.json") ? Promise.resolve(inline("joins.json")) : fetch(src("joins.json")).then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); }),
+          fetch(src(window.BlockSource.packFile || "joins.bin")).then(function (r) {
+            if (!r.ok) throw new Error("http");
+            if (!/\.b64\.txt$/.test(window.BlockSource.packFile || "")) return r.arrayBuffer();
+            return r.text().then(function (t) {   // the same bytes written as base64 text (claude.ai serves no binary .txt)
+              var s = atob(t.replace(/\s+/g, "")), u = new Uint8Array(s.length);
+              for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+              return u.buffer;
+            });
+          })
+        ]).then(function (x) { return { idx: x[0].files || {}, buf: x[1], type: x[0].type || "image/jpeg", urls: {} }; }, function () { return null; });
+      }
+      return pack.then(function (p) {
+        var at = p && p.idx[name];
+        if (!at) return base + name;
+        return p.urls[name] || (p.urls[name] = URL.createObjectURL(new Blob([p.buf.slice(at[0], at[0] + at[1])], { type: p.type })));
+      });
     }
     function quad(c, a1, a2, h1, h2, seg) {      // a plane through c spanned by view-space axes a1, a2; uv runs 0..1 along each
       var n = seg + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [], i, j, k = 0;
@@ -590,6 +660,7 @@
       if (st.bodies && bodyState === "none") loadBodies();
       if (bodies) bodies.visible = st.bodies;
       u.thr.value = st.peel <= 0 ? 1e9 : omMax - st.peel * (omMax - omMin);
+      follow();
       vw.draw();
     }
     function drawDots() {
@@ -607,7 +678,8 @@
     }
     function showJoin(i, fly) {
       if (!D) return;
-      want = i; cur = st.guide ? i : -1; var j = D.joins[i];
+      var was = cur; want = i; cur = st.guide ? i : -1; var j = D.joins[i];
+      if (cur !== was) aimL = joinLift();          // another join on show: nothing to follow from the last one
       if (curGroup) { group.getObjectByName("fibres").remove(curGroup); dispose(curGroup); }
       if (sel) sel.visible = selHalo.visible = false;
       curGroup = new T.Group();
@@ -641,10 +713,10 @@
       });
       var JH = D.meta.join_half, ax = j.fr.map(V), nn = ("000" + (j.i != null ? j.i : i)).slice(-4);   // j.i: the join's place in block.json, so a reordered list keeps its pictures
       [["s", ax[0], ax[2]], ["f", ax[0], ax[1]]].forEach(function (s) {       // the full-detail scan through this gap: side cut and face cut
-        var m = texPlane(quad(cc, s[1], s[2], [-JH, JH], [-JH, JH], 16), base + "j" + nn + s[0] + ".jpg"); m.userData.scan = true; m.renderOrder = 3; curGroup.add(m);
+        var m = texPlane(quad(cc, s[1], s[2], [-JH, JH], [-JH, JH], 16), joinPic("j" + nn + s[0] + ".jpg")); m.userData.scan = true; m.renderOrder = 3; curGroup.add(m);
       });
       fib.add(curGroup); drawDots(); apply();
-      if (fly) { var jo = joinOff(j); vw.o.target.set(cc[0], cc[1] + lift(jo != null ? jo : om(cc[0], cc[1], cc[2])), cc[2]); vw.o.dist = Math.min(vw.o.dist, JOIN_DIST); vw.draw(); }
+      if (fly) { aim(); vw.o.dist = vw.clampDist(Math.max(Math.min(vw.o.dist, JOIN_DIST), 1.5 * pairSpan())); vw.draw(); }      // close, but far enough back to hold both ends when a peel pulls them apart
     }
     /* With the fibre bodies on, a tap picks the ribbon it lands on: a ray from the camera through the tap, tested against
        every triangle as it is drawn (lifted by the peel like the shader does); the nearest hit names the strand. Without a
@@ -703,8 +775,8 @@
       d.joins.forEach(function (j) { j.key = me.block + "_" + j.a + (j.ae ? "e" : "s") + "_" + j.b + (j.be ? "e" : "s"); });
       own = spreadColours(d.pieces);
       group = new T.Group();
-      planes.p0 = texPlane(quad([0, 0, 0], [1, 0, 0], [0, 1, 0], [-TH, TH], [lo, hi], 48), base + "p0.jpg");
-      planes.p1 = texPlane(quad([0, 0, 0], [0, 0, -1], [0, 1, 0], [-TH, TH], [lo, hi], 48), base + "p1.jpg");
+      planes.p0 = texPlane(quad([0, 0, 0], [1, 0, 0], [0, 1, 0], [-TH, TH], [lo, hi], 48), src("p0.jpg"));
+      planes.p1 = texPlane(quad([0, 0, 0], [0, 0, -1], [0, 1, 0], [-TH, TH], [lo, hi], 48), src("p1.jpg"));
       group.add(planes.p0); group.add(planes.p1);
       var fib = new T.Group(); fib.name = "fibres"; group.add(fib);
       others = new T.Mesh(new T.BufferGeometry(), addPeel(new T.MeshLambertMaterial({ vertexColors: true }), u)); others.frustumCulled = false; fib.add(others);
@@ -721,15 +793,21 @@
     }
     return {
       load: function (dir, done) {
-        base = dir; if (onState) onState("Loading the block…");
-        fetch(dir + "block.json").then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
-          .then(function (d) { build(d); if (onState) onState(""); done(d); })
+        base = dir; pack = null; if (onState) onState("Loading the block…");
+        var ready = window.BlockSource && window.BlockSource.ready || Promise.resolve();      // blocks.js: a 10 mm box's file list comes first
+        ready.then(function () { return fetch(src("block.json")); }).then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+          .then(function (d) {
+            var k = d.meta && d.meta.half > 300 ? d.meta.half / 171 : 1;      // a bigger box (the 10 mm boxes): start far enough back to see it whole
+            if (k > 1) { home.dist = 1000 * k; home.target = [0, -70 * k, 0]; home.max = 20000 * k; vw.reset(); }
+            build(d); if (onState) onState(""); done(d);
+          })
           .catch(function () { if (onState) onState("The block could not be loaded. Reload the page to try again."); });
       },
       select: function (i, fly) { showJoin(i, fly !== false); },
       setMarks: function (m) { marks = m; if (D && group) { drawDots(); vw.draw(); } },
       addColour: function (name, f) { modes[name] = f; },
       setHide: function (f) { hideFn = f; },
+      addHide: function (f) { hides.push(f); },          // one more reason to hide a strand, beside setHide's (hxsheet.js: the wrapper)
       loadBodyFile: function (url) { return D ? loadExtra(url) : Promise.reject(new Error("not loaded")); },      // extra bodies on demand (see loadExtra)
       prefetch: function (url) { return cachedFetch(url).then(function () { return true; }, function () { return false; }); },
       realBodies: function (f) { realFn = typeof f === "function" ? f : null; if (D && others) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); vw.draw(); } },
@@ -741,8 +819,28 @@
       },
       refresh: function () { if (D && others) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); vw.draw(); } },
       onBodies: function (f) { onBodies = f; },
+      /* For a module that adds its own surface (hxsheet.js): a material that lifts with the peel by a per-vertex "off"
+         attribute, and the peel coordinate of any strand. */
+      overlay: function () { return D ? { peel: function (mat) { return addPeel(mat, u); }, offOf: offOf } : null; },
       lifted: function () { return D ? D.pieces.filter(function (pc) { return offOf(pc) > u.thr.value; }) : []; },
       clearPick: function () { if (sel) { sel.visible = selHalo.visible = false; vw.draw(); } },
+      /* Select a strand by its id, as a tap would (every piece with that id), and fly the camera to its middle when asked. */
+      selectId: function (id, fly) {
+        if (!D || !sel) return null;
+        var ps = D.pieces.filter(function (pc) { return pc.id === id; });
+        sel.visible = selHalo.visible = ps.length > 0;
+        if (ps.length) {
+          sel.geometry.dispose(); sel.geometry = tubeGeometry(ps.map(function (pc) { return { p: pc.q, c: [1, 1, 1], r: 1.7, o: offOf(pc) }; }));
+          selHalo.geometry.dispose(); selHalo.geometry = tubeGeometry(ps.map(function (pc) { return { p: pc.q, c: [1, 1, 1], r: 3.0, o: offOf(pc) }; }));
+          if (fly) {
+            var sx = 0, sy = 0, sz = 0, n = 0;
+            ps.forEach(function (pc) { var q = pc.q, l = lift(offOf(pc)); for (var k = 0; k < q.length; k += 3) { sx += q[k] + M.x * l; sy += q[k + 1] + M.y * l; sz += q[k + 2] + M.z * l; n++; } });
+            if (n) { vw.o.target.set(sx / n, sy / n, sz / n); vw.o.dist = 420; }
+          }
+        }
+        if (onPick) onPick(ps[0] || null); vw.draw();
+        return ps[0] || null;
+      },
       set: function (name, value) {
         st[name] = value;
         if (name === "gain") u.gain.value = value;                 // how far a lifted strand flies out per voxel of depth past the peel line
@@ -751,13 +849,13 @@
         apply();
       },
       view: function (name) {
-        var j = cur >= 0 && D ? V(D.joins[cur].c) : null;
-        vw.reset();
-        if (name === "join" && j) { vw.o.target.set(j[0], j[1] + lift(om(j[0], j[1], j[2])), j[2]); vw.o.dist = 300; }
+        vw.reset(); aimL = joinLift();
+        if (name === "join" && aim()) vw.o.dist = vw.clampDist(Math.max(300, 1.5 * pairSpan()));
         else if (name === "side") { vw.o.theta = 0; vw.o.phi = Math.PI / 2; }
         else if (name === "top") { vw.o.theta = 0; vw.o.phi = 0.02; }
         vw.draw();
       },
+      aimJoin: function () { var ok = aim(); if (ok) vw.draw(); return ok; },        // point the camera at the join on show, keeping its angle and distance (false: no join on show)
       zoom: function (f) { vw.zoom(f); }, onPick: function (f) { onPick = f; }, range: function () { return [omMin, omMax]; }, state: st, viewer: vw
     };
   };

@@ -141,6 +141,7 @@ kbd{font:600 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid
 .pub-only{display:none}
 .mocknote{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--ink);font-size:.9rem;line-height:1.35}
 [data-public] .pub-only{display:block}
+.pub-inline{display:none}[data-public] .pub-inline{display:inline}
 .split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
@@ -416,7 +417,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
   <section class="info" id="bk-info" hidden aria-label="About this block">
     <button type="button" class="iclose" id="bk-infoclose" aria-label="Close">✕</button>
     <p class="lede" id="bk-what">Loading the block…</p>
-    <p class="foot pub-only">Scan: Vesuvius Challenge, PHerc. 1545, volume 20250821151648, CC BY-NC 4.0. Traced strands: AFV V2 fibre set (praveenperera/afv-v2-fibers). Joins and fibre bodies are our own estimates, not ground truth.</p>
+    <p class="foot pub-only">Scan: Vesuvius Challenge, PHerc. 1545, volume 20250821151648, CC BY-NC 4.0. Traced strands: AFV V2 fibre set (praveenperera/afv-v2-fibers). HerculeX layers: brak's whole-scroll sheet (broekzak/herculex_sheets on Hugging Face, CC BY-NC 4.0), made with adam's open tool HerculeX (github.com/adambetka2/HerculeX, MIT). Joins and fibre bodies are our own estimates, not ground truth.</p>
     <p class="foot" data-ship="private">Strands: the public AFV V2 fibre set for PHerc. 1545 (praveenperera/afv-v2-fibers), traced by a model from the scan. Scan: Vesuvius Challenge volume 20250821151648, 9.362 µm, CC BY-NC 4.0. The joins come from a simple rule of our own (a plain baseline we wrote to have something to check; it is not the Vesuvius Challenge's or the fibre model's): from a strand's end, the nearest end of another strand of the same direction within 0.37 mm, inside a 30° cone, pointing back. Fibre bodies are an estimate made here: each strand is grown outwards through the bright papyrus voxels around it, inside the yellow box only; papyrus with no traced strand stays uncoloured. The peel lifts strands along one fixed direction worked out from how the strands lie in this block, so it is a guide to the layers and not a true unroll.</p>
   </section>
   <div class="work" id="bk-work">
@@ -565,9 +566,11 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="v3d.js"></script>
+<script src="blocks.js" data-ship="public"></script>
 <script src="nav.js"></script>
 <script src="sheets.js" data-ship="public"></script>
 <script src="scan3d.js" data-ship="public"></script>
+<script src="hxsheet.js" data-ship="public"></script>
 <script src="block.js"></script>
 <script>
 (function () {

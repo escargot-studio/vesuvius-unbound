@@ -1,5 +1,6 @@
-/* Scan textures in 3D, for the PRIVATE workbench. A module of its own: remove this file, blk/<block>/scan3d.jpg and
-   scan3d.json and its script tag, and the workbench runs without it (the public copy leaves all three out).
+/* Scan textures in 3D (the Slice viewer), in the private and public workbench. A module of its own: remove this file,
+   blk/<block>/scan3d.jpg and scan3d.json and its script tag, and the workbench runs without it. The public copy reads
+   each block's scan3d files from the Hugging Face dataset, block 1's from blk/b0/.
 
    Shows the raw X-ray scan of the block's yellow box as a solid you can cut, the way the official renders sweep a cut
    through a scroll: everything on one side of a cut plane is taken away, the cut face shows the scan at full detail
@@ -12,7 +13,19 @@
    the time. Saved in the page database, collection "texture_tags", one document per tag (id: block_time). */
 (function () {
   "use strict";
-  var DIR = "blk/b0/";
+  var DIR = (window.BlockSource && window.BlockSource.dir) || "blk/b0/", OTHER = !!(window.BlockSource && !window.BlockSource.extras);
+  /* Block 1's scan cut sits in blk/b0/ (scan3d.json + scan3d.jpg). The other blocks' cuts would need 53 more files and the
+     claude.ai page is at its file limit, so there their pictures live in the page's asset store and ONE index,
+     blk/scan3d-all.json, holds every block's card plus "src", the picture's address (tools/pack_scan3d.py). Anywhere else
+     (a local copy staged with scan3d.json/scan3d.jpg per block) the block folder is read as for block 1. */
+  var BID = (window.BlockSource && window.BlockSource.id) || "b0";
+  function scanCard() {
+    var own = function () { return fetch(DIR + "scan3d.json").then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); }).then(function (h) { h.src = DIR + "scan3d.jpg"; return h; }); };
+    if (!OTHER || (document.documentElement.hasAttribute("data-public") && !window.claude)) return own();      // the public copy on GitHub Pages reads every block's cut from its Hugging Face folder (a claude.ai preview uses the index)
+    return fetch("blk/scan3d-all.json").then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); }).then(function (all) {
+      var h = all.blocks && all.blocks[BID]; if (!h) throw new Error("none"); return h;
+    }).catch(function (e) { if (e && e.message === "none") throw e; return own(); });
+  }
   var BUCKETS = [
     { k: "fibres", label: "Fibres", c: "#e8c35a" },
     { k: "voids", label: "Dark voids", c: "#5aa9ff" },
@@ -30,11 +43,12 @@
 
   var api = null, view = null, vw = null, T = null, $ = function (id) { return document.getElementById(id); };
   var head = null, vox = null, tex = null, mesh = null, mat = null, marks = null, loading = false, failed = false;
-  var st = { on: false, axis: "z", pos: 0.5, flip: false, iso: 0.42, bright: 1, hide: true };
+  var st = { on: false, axis: "z", pos: 0.5, flip: false, iso: 0.42, bright: 1, hide: true, hx: false, hxa: 0.85 };
+  var hxMesh = null, hxSegs = [], hxSig = "";       // HerculeX layers where the sheet crosses the cut (hxsheet.js has the data)
   var SURF = null;      // the papyrus surface from block.json (n where papyrus starts, on a grid over t and z), to hide the holder wall
   var tags = {}, tagging = false, pending = null, playing = 0, scanWas = null;
   var B = null;
-  var scanTab = document.documentElement.getAttribute("data-mode") === "scan", autoOn = false;     // nav.js: the "Scan textures" tab      // box in view space: { lo: [x, y, z], hi: [x, y, z] }
+  var scanTab = document.documentElement.getAttribute("data-mode") === "scan", autoOn = false;     // nav.js: the "Slice viewer" tab      // box in view space: { lo: [x, y, z], hi: [x, y, z] }
 
   function el(tag, attrs, html) { var x = document.createElement(tag); for (var k in attrs || {}) x.setAttribute(k, attrs[k]); if (html != null) x.innerHTML = html; return x; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -138,6 +152,7 @@
     mesh.visible = st.on; marks.visible = st.on;
     marks.children.forEach(function (m) { m.visible = m.userData.pending || kept(m.userData.v, c); });
     $("s3postxt").textContent = depthWords();
+    hxDraw(); hxStatus();
     flatSoon();
     vw.draw();
   }
@@ -148,11 +163,12 @@
 
   /* ---------- loading: one JPEG mosaic of z slices -> a 3D texture ---------- */
   function load() {
-    if (loading || vox) return; loading = true; msg("Loading the scan (about 3 MB)…");
+    if (loading || vox) return;
+    loading = true; msg("Loading the scan (about 3 MB)…");
     if (!vw.renderer.capabilities.isWebGL2) { failed = true; msg("This browser cannot show 3D scans (it needs WebGL 2)."); return; }
-    fetch(DIR + "scan3d.json").then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); }).then(function (h) {
+    scanCard().then(function (h) {
       head = h;
-      return new Promise(function (ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = bad; im.src = DIR + "scan3d.jpg"; });
+      return new Promise(function (ok, bad) { var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = bad; im.src = h.src;     /* crossOrigin: Hugging Face on the public copy; without CORS the canvas cannot be read */ });
     }).then(function (im) {
       var S = head.size, W = S[0], N = S[1], Z = S[2], cols = head.cols;
       var cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
@@ -167,7 +183,7 @@
       B = { lo: [head.t[0], head.n[0], -head.z[1]], hi: [head.t[1], head.n[1], -head.z[0]] };
       surfInit(); if (!SURF) { st.hide = false; $("s3hide").checked = false; $("s3hide").disabled = true; }
       build3d(); loading = false; drawTags(); update(); msg("");
-    }).catch(function () { loading = false; failed = true; msg("The 3D scan could not be loaded."); });
+    }).catch(function (e) { loading = false; failed = true; msg(e && e.message === "none" ? "There is no scan cut for this block yet." : "The 3D scan could not be loaded."); });
   }
 
   /* The holder wall: the scan of the tube the scroll sits in, a smooth bright shell just outside the papyrus. With "Hide the
@@ -189,6 +205,79 @@
     return SURF.d[j * SURF.n + i];
   }
 
+
+  /* ---------- HerculeX layers on the cut (her ask, 2 Dec 21:48: "add HerculeX layers here too, similar UX control") ----------
+     The HerculeX sheet (hxsheet.js, window.HxLayers) is a surface; where it crosses the cut plane it leaves a line. Each line
+     is drawn in its layer's colour on the cut face in 3D (a thin band lying in the cut, a hair in front of it) and on the
+     flat view. Layer 1 is the outermost pass of the sheet through the block, as in the Peel box. */
+  function hxColour(l) { var c = window.HxLayers.colour(l - 1); return c; }
+  function hxCss(l, a) { var c = hxColour(l); return "rgba(" + Math.round(c[0] * 255) + "," + Math.round(c[1] * 255) + "," + Math.round(c[2] * 255) + "," + a + ")"; }
+  function clipBox(q) {      // the part of a segment inside the scan box (the sheet reaches beyond it), or null
+    var t0 = 0, t1 = 1, a;
+    for (a = 0; a < 3; a++) {
+      var p = q[a], d = q[a + 3] - p;
+      if (Math.abs(d) < 1e-9) { if (p < B.lo[a] || p > B.hi[a]) return null; continue; }
+      var u = (B.lo[a] - p) / d, v = (B.hi[a] - p) / d; if (u > v) { var w = u; u = v; v = w; }
+      t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 >= t1) return null;
+    }
+    return [0, 1, 2].map(function (i) { return q[i] + t0 * (q[i + 3] - q[i]); }).concat([0, 1, 2].map(function (i) { return q[i] + t1 * (q[i + 3] - q[i]); }));
+  }
+  function hxCut() {          // the sheet's triangles cut by the plane: [[x0, y0, z0, x1, y1, z1, layer], ...] in view space
+    var G = window.HxLayers && window.HxLayers.sheet(), out = [];
+    if (!G || !B) return out;
+    var c = cut(), n = c.n, P = G.pos, I = G.idx, L = G.layer, k;
+    var dist = function (i) { return P[i * 3] * n[0] + P[i * 3 + 1] * n[1] + P[i * 3 + 2] * n[2] - c.d; };
+    for (k = 0; k < I.length; k += 3) {
+      var ids = [I[k], I[k + 1], I[k + 2]], d = ids.map(dist), pts = [], e;
+      if ((d[0] > 0 && d[1] > 0 && d[2] > 0) || (d[0] < 0 && d[1] < 0 && d[2] < 0)) continue;
+      for (e = 0; e < 3; e++) {
+        var a = e, b = (e + 1) % 3;
+        if ((d[a] < 0) === (d[b] < 0) || d[a] === d[b]) continue;
+        var f = d[a] / (d[a] - d[b]), A = ids[a] * 3, Bb = ids[b] * 3;
+        pts.push(P[A] + f * (P[Bb] - P[A]), P[A + 1] + f * (P[Bb + 1] - P[A + 1]), P[A + 2] + f * (P[Bb + 2] - P[A + 2]));
+      }
+      if (pts.length === 6) { var sg = clipBox(pts); if (sg) { sg.push(L[ids[0]]); out.push(sg); } }
+    }
+    return out;
+  }
+  function hxDraw() {         // rebuild the bands when the cut or the switch changed
+    if (!vox) return;
+    var G = st.hx && window.HxLayers && window.HxLayers.sheet(), c = cut(), sig = G ? [st.axis, st.pos, st.flip].join("|") : "off";
+    if (sig === hxSig && hxMesh) { hxMesh.visible = !!G && st.on; hxMesh.material.opacity = st.hxa; return; }
+    hxSig = sig; hxSegs = G ? hxCut() : [];
+    if (hxMesh) { vw.scene.remove(hxMesh); hxMesh.geometry.dispose(); hxMesh.material.dispose(); hxMesh = null; }
+    if (!hxSegs.length) return;
+    var pos = new Float32Array(hxSegs.length * 18), col = new Float32Array(hxSegs.length * 18), W = 1.3, n = c.n, lift = c.s * 0.8;   // a hair onto the cut-away side, where the viewer looks from
+    hxSegs.forEach(function (g, i) {
+      var dx = g[3] - g[0], dy = g[4] - g[1], dz = g[5] - g[2];
+      var wx = dy * n[2] - dz * n[1], wy = dz * n[0] - dx * n[2], wz = dx * n[1] - dy * n[0], l = Math.hypot(wx, wy, wz) || 1;
+      wx *= W / l; wy *= W / l; wz *= W / l;
+      var ox = n[0] * lift, oy = n[1] * lift, oz = n[2] * lift, cc = hxColour(g[6]);
+      var q = [[g[0] - wx, g[1] - wy, g[2] - wz], [g[0] + wx, g[1] + wy, g[2] + wz], [g[3] + wx, g[4] + wy, g[5] + wz], [g[3] - wx, g[4] - wy, g[5] - wz]];
+      [0, 1, 2, 0, 2, 3].forEach(function (v, j) { var o = i * 18 + j * 3; pos[o] = q[v][0] + ox; pos[o + 1] = q[v][1] + oy; pos[o + 2] = q[v][2] + oz; col[o] = cc[0]; col[o + 1] = cc[1]; col[o + 2] = cc[2]; });
+    });
+    var geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("color", new T.BufferAttribute(col, 3));
+    hxMesh = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: st.hxa, depthWrite: false }));
+    hxMesh.frustumCulled = false; hxMesh.renderOrder = 11; hxMesh.visible = st.on; vw.scene.add(hxMesh);
+  }
+  function hxStatus() {
+    var H = window.HxLayers, el2 = $("s3hxmsg"), lg = $("s3hxkey"); if (!el2) return;
+    lg.innerHTML = "";
+    if (!st.hx) { el2.textContent = ""; return; }
+    if (!H) { el2.textContent = "HerculeX layers are not part of this page."; return; }
+    if (H.failed()) { el2.textContent = "The HerculeX sheet does not reach this block."; return; }
+    var G = H.sheet(); if (!G) { el2.textContent = "Loading the HerculeX sheet\u2026"; return; }
+    var seen = {}; hxSegs.forEach(function (g) { seen[g[6]] = 1; });
+    var ls = Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+    var wrp = ls[0] === 0, np = ls.length - (wrp ? 1 : 0);      // layer 0 is the wrapper round the scroll (hxsheet.js): not papyrus, not counted
+    el2.textContent = ls.length ? "This cut crosses " + np + " of the block\u2019s " + G.n + " HerculeX layer" + (G.n === 1 ? "" : "s") + (wrp ? ", and the wrapper." : ".") : "The HerculeX sheet does not cross this cut. Move the cut.";
+    ls.forEach(function (l) { var s2 = el("span", {}, ""); s2.innerHTML = '<i style="background:' + hxCss(l, 1) + '"></i>'; s2.appendChild(document.createTextNode(l ? "Layer " + l + (l === 1 ? " (outermost)" : "") : "Wrapper (not papyrus)")); lg.appendChild(s2); });
+  }
+  function setHx(on) {
+    st.hx = !!on; $("s3hx").checked = st.hx; $("s3hxa").disabled = !st.hx; $("s3hxop").setAttribute("aria-disabled", String(!st.hx));
+    if (st.hx && window.HxLayers && !window.HxLayers.sheet()) window.HxLayers.want();
+    update();
+  }
 
   /* ---------- the flat view: the cut face as a plain picture, one pixel per scan voxel, like the organisers' cross-sections ---------- */
   function trilin(x, y, z) {      // block voxel coordinates (t, n, local z) -> 0..255, 0 outside
@@ -230,7 +319,12 @@
     if (!any) { cv.width = cv.height = 8; return false; }
     var tmp = document.createElement("canvas"); tmp.width = W; tmp.height = W; tmp.getContext("2d").putImageData(img, 0, 0);
     cv.width = x1 - x0 + 1; cv.height = y1 - y0 + 1;      // only the part of the cut inside the box
-    cv.getContext("2d").drawImage(tmp, -x0, -y0);
+    var cx = cv.getContext("2d"); cx.drawImage(tmp, -x0, -y0);
+    if (st.hx && hxSegs.length) {      // the HerculeX lines on the picture: local (t, n, z) = view (t, n, -z)
+      var px2 = function (x, y, z) { var dx = x - on[0], dy = y - on[1], dz = -z - on[2]; return [dx * A.right[0] + dy * A.right[1] + dz * A.right[2] + H - x0, H - (dx * A.up[0] + dy * A.up[1] + dz * A.up[2]) - y0]; };
+      cx.lineWidth = Math.max(1.5, cv.width / 160); cx.lineCap = "round";
+      hxSegs.forEach(function (g) { var p = px2(g[0], g[1], g[2]), q = px2(g[3], g[4], g[5]); cx.strokeStyle = hxCss(g[6], st.hxa); cx.beginPath(); cx.moveTo(p[0], p[1]); cx.lineTo(q[0], q[1]); cx.stroke(); });
+    }
     return true;
   }
   var flatTimer = 0;
@@ -346,6 +440,9 @@
     "#s3list .s3where{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#s3list .s3del{background:none;border:0;color:var(--muted);cursor:pointer;font-size:1rem}" +
     "#bk-s3 .s3guide dl{margin:0}#bk-s3 .s3guide dt{font-size:12px;font-weight:600;color:var(--ink);margin-top:10px;display:flex;align-items:center;gap:6px}#bk-s3 .s3guide dd{margin:2px 0 0 16px;font-size:11.5px;line-height:1.45;color:var(--muted)}" +
     "#bk-s3 .s3guide dt i{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #0004}" +
+    "#bk-s3 .s3hxop{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding-left:22px;font-size:12px;font-weight:500;color:var(--ink2)}#bk-s3 .s3hxop input[type=range]{width:100%}#bk-s3 .s3hxop[aria-disabled=true]{opacity:.45}" +
+    "#bk-s3 .s3hxrow{display:flex;align-items:center;justify-content:space-between;gap:8px}#bk-s3 .s3hxrow label{display:inline-flex;align-items:center;gap:8px;font-weight:500}" +
+    "#s3hxkey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--ink2)}#s3hxkey:empty{display:none}#s3hxkey i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}" +
     "#s3flat{width:100%;border-radius:10px;border:1px solid var(--line);background:#000;cursor:zoom-in;display:block}";
   function ib(id, box, what) { return '<button type="button" class="ibtn" id="' + id + '" aria-expanded="false" aria-controls="' + box + '" aria-label="About ' + what + '" title="About ' + what + '">i</button>'; }
   function pop(id, x, what, text) { return '<div class="s3info" id="' + id + '" role="dialog" aria-label="About ' + what + '" hidden><button type="button" class="iclose" id="' + x + '" aria-label="Close">✕</button><p class="lede">' + text + "</p></div>"; }
@@ -355,7 +452,7 @@
     var chips = BUCKETS.map(function (b) { return '<button type="button" data-b="' + b.k + '"><i style="background:' + b.c + '"></i>' + b.label + "</button>"; }).join("");
     var guide = BUCKETS.map(function (b) { return "<dt><i style=\"background:" + b.c + '"></i>' + b.label + '</dt><dd id="s3g-' + b.k + '"></dd>'; }).join("");
     var card = el("div", { "class": "ctl card s3pop", "data-ship": "public", id: "bk-s3" },
-      '<div class="insphead"><h2>Scan textures</h2>' + ib("s3infobtn", "s3info", "the scan view") + "</div>" +
+      '<div class="insphead"><h2>Slice viewer</h2>' + ib("s3infobtn", "s3info", "the scan view") + "</div>" +
       pop("s3info", "s3infox", "the scan view", "The raw X-ray scan of the yellow box, as a solid block you can cut. The cut face shows the scan at full detail; where it meets air you see on to the next papyrus surface. Unlike the strands, this is the scan itself, so it shows everything: voids, specks, cracks, crackle.") +
       '<div class="panel">' +
         '<div class="tools"><label class="spread">Show the scan in 3D <input type="checkbox" id="s3on"></label></div>' +
@@ -369,6 +466,10 @@
             '<label class="spread">Brightness <input type="range" id="s3bright" min="60" max="200" value="100"></label>' +
             '<label class="spread">Hide the holder wall <input type="checkbox" id="s3hide" checked></label>' +
             '<label class="spread">Strands too <input type="checkbox" id="s3str"></label></div>' +
+          '<div class="tools s3pop" id="s3hxbox" data-ship="public"><div class="s3hxrow"><label><input type="checkbox" id="s3hx"> Show HerculeX layers</label>' + ib("s3hxibtn", "s3hxinfo", "HerculeX layers") + "</div>" +
+            pop("s3hxinfo", "s3hxinfox", "HerculeX layers", "A whole-scroll sheet of PHerc. 1545 that brak made with adam\u2019s open tool HerculeX follows the papyrus as one long strip, wound round and round. Each time the strip passes through the block is one HerculeX layer; layer 1 is the outermost. Here each layer is drawn as a coloured line where it crosses the cut, in 3D and on the flat view, so you can check it against the papyrus you see in the scan. It is an automatic estimate by others, rough in places. Sheet: huggingface.co/datasets/broekzak/herculex_sheets (brak), CC BY-NC 4.0. Tool: github.com/adambetka2/HerculeX (adam), MIT.") +
+            '<label class="s3hxop" id="s3hxop" aria-disabled="true">HerculeX layer opacity <input type="range" id="s3hxa" min="10" max="100" step="5" value="85" disabled></label>' +
+            '<div id="s3hxkey"></div><span class="status" id="s3hxmsg" role="status"></span></div>' +
           '<div class="tools s3pop" id="s3flatbox"><span class="gl">Flat view <small>of the cut</small>' + ib("s3flatibtn", "s3flatinfo", "the flat view") + "</span>" +
             pop("s3flatinfo", "s3flatinfox", "the flat view", "The cut face as a plain picture, one pixel per scan voxel (9.4 µm), outside facing up. Slide the cut to go layer by layer. Tap the picture to see it big.") +
             '<canvas id="s3flat"></canvas></div>' +
@@ -431,7 +532,7 @@
     init: function (a) {
       api = a; view = a.view; vw = view.viewer; T = window.THREE; build(); syncControls();
       $("s3on").addEventListener("change", function () { setOn($("s3on").checked); });
-      [["s3info", "s3infobtn", "s3infox"], ["s3flatinfo", "s3flatibtn", "s3flatinfox"], ["s3guidebox", "s3guidebtn", "s3guidex"]].forEach(function (q) {     // the (i) pop-ups
+      [["s3info", "s3infobtn", "s3infox"], ["s3flatinfo", "s3flatibtn", "s3flatinfox"], ["s3hxinfo", "s3hxibtn", "s3hxinfox"], ["s3guidebox", "s3guidebtn", "s3guidex"]].forEach(function (q) {     // the (i) pop-ups
         var box = $(q[0]), btn = $(q[1]);
         function info(o) { box.hidden = !o; btn.setAttribute("aria-expanded", String(o)); }
         btn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); info(box.hidden); });
@@ -445,6 +546,9 @@
       $("s3iso").addEventListener("input", function () { st.iso = +$("s3iso").value / 100; update(); });
       $("s3bright").addEventListener("input", function () { st.bright = +$("s3bright").value / 100; update(); });
       $("s3play").addEventListener("click", play);
+      $("s3hx").addEventListener("change", function () { setHx($("s3hx").checked); api.touch(); });
+      $("s3hxa").addEventListener("input", function () { st.hxa = +$("s3hxa").value / 100; if (hxMesh) { hxMesh.material.opacity = st.hxa; vw.draw(); } flatSoon(); });
+      document.addEventListener("hx-layers", function () { hxSig = ""; update(); });
       $("s3flat").addEventListener("click", function () { var d = $("s3big"); if (d.showModal) { d.showModal(); drawFlat($("s3bigcv")); } });
       $("s3hide").addEventListener("change", function () { st.hide = $("s3hide").checked; update(); });
       $("s3str").addEventListener("change", function () { var c = $("b3col"); if (c && c.checked !== $("s3str").checked) { c.checked = $("s3str").checked; c.dispatchEvent(new Event("change")); } });
@@ -470,7 +574,7 @@
     },
     render: function () {
       if (api.data() && $("s3count")) list();
-      if (scanTab && !autoOn && api.data()) { autoOn = true; setOn(true); view.view("home"); }      // the Scan textures tab opens straight onto the scan
+      if (scanTab && !autoOn && api.data()) { autoOn = true; setOn(true); view.view("home"); }      // the Slice viewer tab opens straight onto the scan
     },
     exportLines: function () {
       var blk = api.data() ? api.data().meta.block : "";
@@ -478,10 +582,11 @@
         var t = tags[k]; return ["texture", t.b, "block " + t.p.join(" "), "scan " + (t.xyz || []).join(" "), t.note].join("\t");
       });
     },
-    state: function (rec) { rec.scan3d = st.on; rec.scan3d_cut = { axis: st.axis, pos: Math.round(st.pos * 1000) / 1000, flip: st.flip }; rec.scan3d_level = st.iso; rec.texture_tags = Object.keys(tags).length; },
+    state: function (rec) { rec.scan3d = st.on; rec.scan3d_cut = { axis: st.axis, pos: Math.round(st.pos * 1000) / 1000, flip: st.flip }; rec.scan3d_level = st.iso; rec.scan3d_hx = st.hx; rec.texture_tags = Object.keys(tags).length; },
     apply: function (s) {
       if (s.scan3d_cut) { st.axis = s.scan3d_cut.axis in AXES ? s.scan3d_cut.axis : st.axis; st.pos = +s.scan3d_cut.pos || 0; st.flip = !!s.scan3d_cut.flip; }
       if (typeof s.scan3d_level === "number") st.iso = s.scan3d_level;
+      if (typeof s.scan3d_hx === "boolean" && s.scan3d_hx !== st.hx) setHx(s.scan3d_hx);
       syncControls(); if (typeof s.scan3d === "boolean" && s.scan3d !== st.on) setOn(s.scan3d); else update();
     },
     key: function (e) {

@@ -23,7 +23,7 @@
     { k: "unsure", label: "Unsure", hint: "Can't tell from these views." }
   ];
   var VALID = {}; MARKS.forEach(function (m) { VALID[m.k] = m; });
-  var UM = 9.362, DIR = "blk/b0/", LS = "block-check-v1";
+  var SRC = window.BlockSource || {}, UM = 9.362, DIR = SRC.dir || "blk/b0/", LS = "block-check-v1", AT = LS + "-at" + (SRC.id && SRC.id !== "b0" ? "-" + SRC.id : "");   // blocks.js picks the block (default: block 1)
   var $ = function (id) { return document.getElementById(id); };
   /* Optional hooks set by another script before the block loads (the community page's vote.js uses them). With none set, nothing changes.
      order(joins): reorder the joins in place.  onShow(join): a join came on screen.  onMark(join, rec): an answer is about to be saved; rec may gain fields.
@@ -98,7 +98,7 @@
   }
   function go(i, fly) {
     if (!D || i < 0 || i >= D.joins.length) return;
-    setNote(); idx = i; picked = null; view.select(i, fly); lsSet(LS + "-at", String(i)); render(true);
+    setNote(); idx = i; picked = null; view.select(i, fly); lsSet(AT, String(i)); render(true);
     if (hook("onShow")) hook("onShow")(D.joins[i]);
   }
   function setMark(k) {
@@ -179,7 +179,8 @@
     function setLook(bodies, colour, cam) {
       if ($("b3body").checked !== bodies) { $("b3body").checked = bodies; view.set("bodies", bodies); }
       if ($("b3mode").value !== colour) { $("b3mode").value = colour; view.set("colour", colour); }
-      var o = view.viewer.o; o.theta = cam.theta; o.phi = cam.phi; o.dist = cam.dist; o.target.set(cam.t[0], cam.t[1], cam.t[2]); view.viewer.draw();
+      var o = view.viewer.o, k = D && D.meta && D.meta.half > 300 ? D.meta.half / 171 : 1;      // a bigger box: the same look from further back
+      o.theta = cam.theta; o.phi = cam.phi; o.dist = cam.dist * k; o.target.set(cam.t[0] * k, cam.t[1] * k, cam.t[2] * k); view.viewer.draw();
     }
     function tourStop() { if (tourId) { cancelAnimationFrame(tourId); tourId = 0; } $("b3peelrow").classList.remove("demo"); }
     function tour() {             // the peel slider moves by itself once: out to about a third, a short pause, back to nothing. Then it is the person's.
@@ -204,7 +205,7 @@
         if (!applied) {
           var o = view.viewer.o;
           lookWas = { bodies: $("b3body").checked, colour: $("b3mode").value, cam: { theta: o.theta, phi: o.phi, dist: o.dist, t: [o.target.x, o.target.y, o.target.z] } };
-          setLook(true, "piece", MR_CAM); tour();
+          setLook(true, "piece", MR_CAM); view.aimJoin(); tour();        // Audit: the look along the sheets, but still on the join
         }
       }
       else {
@@ -213,6 +214,7 @@
         if (lookWas && !applied) setLook(lookWas.bodies, lookWas.colour, lookWas.cam);
         scanWas = null; lookWas = null;
       }
+      document.dispatchEvent(new CustomEvent("mr-mode", { detail: { on: on, applied: !!applied } }));      // hxsheet.js: HerculeX layers by default
     }
     function peel(e) {
       var p = setPeel(), applied = !!(e && e.isTrusted === false);
@@ -257,16 +259,16 @@
       else if (e.key === "ArrowLeft") { go(idx - 1); e.preventDefault(); }
     });
     view.load(DIR, function (d) {
-      D = d;
+      D = d; if (d.meta && d.meta.voxel_um > 0) UM = d.meta.voxel_um;
       if (hook("order")) hook("order")(d.joins);
       var me = d.meta, ids = {}; d.pieces.forEach(function (p) { ids[p.id] = 1; });
       var half = mm(2 * me.audit_half), nIds = Object.keys(ids).length;   // numbers only, so safe to set as HTML
-      $("bk-what").innerHTML = "This is one small test patch cut from the scroll's outer edge, a tiny part of the whole scroll: <b>" + half + " mm</b> along the edge, <b>" + half + " mm</b> high and <b>" + mm(me.audit_depth[1]) +
+      $("bk-what").innerHTML = "This is one small test patch cut from the scroll's outer edge, a tiny part of the whole scroll: <b>" + half + " mm</b> along the edge, <b>" + half + " mm</b> high and <b>" + mm(me.audit_depth[1] - Math.max(0, me.audit_depth[0])) +
         " mm</b> deep. In the 3D view, a thin yellow wire box outlines it. Only what sits inside that box is being checked. <span class=\"audit-only\">Our own simple rule proposed <b>" + d.joins.length +
         " joins</b> there, places where two strand pieces seem to be the same fibre, listed from the surface inwards. </span><b>" + nIds + " traced strands</b> are drawn around it for context.";
       if ($("bk-pills")) $("bk-pills").innerHTML = '<span class="chip">' + nIds + " strands</span>";
       $("bk-of").textContent = "/ " + d.joins.length; $("bk-goto").max = d.joins.length;
-      var at = parseInt(lsGet(LS + "-at") || "0", 10); idx = at >= 0 && at < d.joins.length ? at : 0;
+      var at = parseInt(lsGet(AT) || "0", 10); idx = at >= 0 && at < d.joins.length ? at : 0;
       view.select(idx, true); render(true); status("Loading saved answers…");
       if (hook("onShow")) hook("onShow")(d.joins[idx]);
       if (window.JC) connect(); else document.addEventListener("jc-db", connect, { once: true });

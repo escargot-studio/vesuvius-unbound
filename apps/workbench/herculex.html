@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en" data-public>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HerculeX whole sheet</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Community works > "HerculeX whole sheet" (her ask, 2 Dec 15:41): a viewer for brak's (broekzak) automatic whole-scroll sheet
+   of PHerc. 1545, made with adam's HerculeX tool (Hugging Face datasets/broekzak/herculex_sheets, PHerc1545-hx6-20250821151648;
+   data CC BY-NC 4.0, tool MIT; rehosting with credit is allowed, checked 2 Dec). Public in the next release (her yes 2 Dec 22:10). Built from gilman.html.
+   Data: herculex/surfaces.json + herculex/surfaces.b64.txt, made by tools/herculex_pack.py (every 8th grid row, every 12th column,
+   cut into 120 stretches along the sheet). Mesh sides longer than meta.max_edge_vx are gaps between pieces and are not drawn.
+   Unroll (her ask, 2 Dec 16:09): vertex shader blends each point to its flat place (see HxUnroll below); scan piece from
+   tools/herculex_patch.py (herculex/patch.jpg + patch.json). */
+:root{
+  --bg:#F8FAFC; --surface:#FFFFFF; --ink:#0F172A; --ink2:#334155; --muted:#64748B; --line:#E2E8F0; --soft:#F1F5F9;
+  --accent:#2563EB; --accent-soft:#EFF6FF; --on-accent:#fff; --audit-bg:#EEF4FF; --pick:#C2410C;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1120; --surface:#111827; --ink:#E2E8F0; --ink2:#CBD5E1; --muted:#94A3B8; --line:#243044; --soft:#1A2333;
+    --accent:#60A5FA; --accent-soft:#172554; --on-accent:#0B1120; --audit-bg:#131D36; --pick:#FDBA74; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1120; --surface:#111827; --ink:#E2E8F0; --ink2:#CBD5E1; --muted:#94A3B8; --line:#243044; --soft:#1A2333;
+  --accent:#60A5FA; --accent-soft:#172554; --on-accent:#0B1120; --audit-bg:#131D36; --pick:#FDBA74; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink2);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.app{display:flex;flex-direction:column;height:100%}
+.appbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 16px;min-height:56px;background:var(--surface);border-bottom:1px solid var(--line)}
+.appbar h1{font-size:.95rem;font-weight:600;margin:0;color:var(--ink);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.logo{width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block}
+.h1chip{font:500 11px var(--mono);background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:2px 6px}
+.chip{font-size:12px;padding:4px 8px;border-radius:6px;background:var(--soft);color:var(--ink2);font-weight:500;white-space:nowrap}
+.ibtn{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;background:none;color:var(--muted);font:italic 700 12px/1 Georgia,"Times New Roman",serif;cursor:pointer;padding:0}
+.ibtn:hover,.ibtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+.ibtn:focus-visible,.iclose:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.info{position:absolute;z-index:20;top:64px;left:16px;width:min(640px,calc(100% - 32px));background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 44px 14px 16px;font-size:.88rem;line-height:1.6;box-shadow:0 12px 40px rgba(15,23,42,.28)}
+.info[hidden]{display:none}.info p{margin:0 0 8px}.info p:last-child{margin:0}
+.iclose{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:8px;border:0;background:none;color:var(--muted);font-size:1rem;cursor:pointer}
+.work{flex:1;min-height:0;display:flex;position:relative}
+.view{flex:1;min-width:0;position:relative;background:#090d16}
+.view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+.vmsg{position:absolute;left:14px;bottom:12px;margin:0;color:#CBD5E1;font-size:12px;text-shadow:0 1px 2px #000;pointer-events:none}
+.zoom{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:12px;background:rgba(15,23,42,.85);border:1px solid rgba(51,65,85,.8)}
+.zoom button{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#E2E8F0;font-size:1.05rem;cursor:pointer}
+.zoom button:hover{background:#1E293B}
+.side{flex:none;width:320px;overflow-y:auto;background:var(--surface);border-left:1px solid var(--line)}
+.card{background:var(--audit-bg);padding:14px 16px;border-bottom:1px solid var(--line)}
+.card.plain{background:var(--surface)}
+.head{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:12.5px;font-weight:500;color:var(--ink2)}
+.row input[type=range]{width:170px;accent-color:var(--accent)}
+.row select{font:500 12px var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.val{font:500 11px var(--mono);color:var(--accent)}
+.pager{display:inline-flex;align-items:center;gap:6px}
+.btn{font:500 13px var(--sans);color:var(--ink2);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;min-height:32px}
+.btn:hover{background:var(--soft)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pager input{width:4.4em;font:600 13px var(--mono);text-align:center;padding:5px 4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.facts{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.facts dt{color:var(--muted)}.facts dd{margin:0;font-family:var(--mono);font-size:12px;color:var(--ink)}
+.note{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.sw input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+@media (max-width:820px){.work{flex-direction:column}.view{min-height:60vh}.side{width:auto;border-left:0;border-top:1px solid var(--line)}html,body{height:auto}.app{height:auto}}
+@media (max-width:560px){.appbar{padding-left:46px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="appbar">
+  <h1><i class="logo" aria-hidden="true"></i>HerculeX whole sheet <span class="h1chip">PHerc. 1545</span></h1>
+  <span class="chip">brak &middot; HerculeX hx6</span>
+  <span class="chip" id="g-count">Loading&hellip;</span>
+  <button type="button" class="ibtn" id="g-infobtn" aria-expanded="false" aria-controls="g-info" aria-label="About this sheet" title="About this sheet">i</button>
+</header>
+<section class="info" id="g-info" hidden aria-label="About this sheet">
+  <button type="button" class="iclose" id="g-infoclose" aria-label="Close">&#x2715;</button>
+  <p>brak (broekzak) ran adam's open tool HerculeX on the whole of PHerc. 1545 (scan 20250821151648) and published one sheet that runs through all the wraps, from height 1,085 to 20,949: about 10,400 cm&sup2; of papyrus, about 11 m long if laid flat. It is shape only: no scan pictures or ink on it yet.</p>
+  <p>Unroll: a tifxyz sheet is already a flat grid of points, each with its place in the scan, so unrolling is moving every point from its place in the roll to its place on the grid (16 voxels a grid step, true size). The sheet is a double spiral: it runs in from one outer end to the innermost turn (about 8 m along) and back out to the other end (about 3 m more), as if folded at the core. The roll stands still. The sheet comes off in the order of its grid columns: each bit slides round the roll's surface to the exit line and straight out along the strip. Both halves go the same way: the first half leaves from the front of the roll; the second half leaves from the back and lies in a row below, mirrored, like the under-layer of a folded sheet. The faint band behind is the first half's outline; the dark gaps are places the sheet does not cover (the outer ends are mostly scraps). At the very end the strip stretches a little taller: on the roll the papyrus is crumpled, so its flat height is more than its height in the scan. One piece of about 19 by 10 mm has the real scan painted on (mean of 5 layers through the sheet, 19 &micro;m a pixel).</p>
+  <p>Here it is cut into 120 stretches along its length, so you can step along it, show a part, and colour it. A stretch is not a wrap: the sheet is a patchwork of height parts, so one stretch can hold papyrus from several heights.</p>
+  <p>What is drawn is thinned for the browser: every 8th grid row (about 1.2 mm apart) and every 12th column (about 1.8 mm). Where neighbouring grid points come from different pieces far apart, the gap is left open.</p>
+  <p>How far to trust it: inside one height part the order of the wraps is exact; where height parts join, and their order along the roll, are only approximate (a join can be off by part of a wrap or more). The Gilmans' 120 wrap surfaces cover heights 5,300 to 6,800 with exact wrap numbers, so they can check those joins there.</p>
+  <p>Data: <a href="https://huggingface.co/datasets/broekzak/herculex_sheets" target="_blank" rel="noopener">huggingface.co/datasets/broekzak/herculex_sheets</a> (CC BY-NC 4.0). Tool: <a href="https://github.com/adambetka2/HerculeX" target="_blank" rel="noopener">github.com/adambetka2/HerculeX</a> (MIT). Credit: brak (broekzak) for the sheet, adam (adambetka2) for HerculeX, and the Vesuvius Challenge for the scan.</p>
+</section>
+<div class="work">
+  <div class="view">
+    <canvas id="g-cv" tabindex="0" aria-label="3D view of the HerculeX sheet. Drag to turn, scroll to zoom, Shift-drag to slide, tap the sheet to pick a stretch."></canvas>
+    <div class="zoom">
+      <button type="button" id="g-in" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" id="g-out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+      <button type="button" id="g-reset" aria-label="Reset the view" title="Reset the view">&#x27F2;</button>
+    </div>
+    <p class="vmsg" id="g-msg">Loading the sheet (10 MB)&hellip;</p>
+  </div>
+  <aside class="side" aria-label="Controls">
+    <section class="card">
+      <h2 class="head">Unroll</h2>
+      <div class="row"><button class="btn" id="u-play" type="button" aria-label="Play the unrolling">&#9654; Unroll</button>
+        <input type="range" id="u-t" min="0" max="1000" value="0" aria-label="How far unrolled"><span class="val" id="u-tv">rolled</span></div>
+      <dl class="facts" id="u-facts"></dl>
+      <div class="row"><label class="sw"><input type="checkbox" id="p-show" checked> Real scan on one piece</label><button class="btn" id="p-go" type="button" disabled>Go to it</button></div>
+      <p class="note" id="p-note">Loading the scan piece&hellip;</p>
+      <div class="row"><label class="sw"><input type="checkbox" id="f-show" checked> AFV v2 fibres on that piece</label><span class="val" id="f-n"></span></div>
+      <p class="note" id="f-note">Loading the fibres&hellip;</p>
+      <p class="note" id="u-note">Think of a long ribbon folded in half and rolled up from the fold. Unrolling it, two ends come off at once: the long one (about 8 m, yellow to green) is the upper strip, the short one (about 3 m, purple) is led down to its own strip underneath. The roll stands still. Tap the sheet when it is rolled up or fully flat to drop a marker; it rides along.</p>
+    </section>
+    <section class="card plain">
+      <h2 class="head">Stretch along the sheet</h2>
+      <div class="row"><span class="pager"><button class="btn" id="g-prev" type="button" aria-label="Previous stretch">&lsaquo;</button>
+        <input id="g-w" type="text" inputmode="numeric" value="s060" aria-label="Stretch, s001 to s120"><button class="btn" id="g-next" type="button" aria-label="Next stretch">&rsaquo;</button></span>
+        <label class="sw"><input type="checkbox" id="g-only"> Only this one</label></div>
+      <dl class="facts" id="g-facts"></dl>
+      <p class="note">Tap the sheet in the view to pick a stretch.</p>
+    </section>
+    <section class="card plain">
+      <h2 class="head">Show</h2>
+      <div class="row">From stretch <input type="range" id="g-lo" min="0" max="119" value="0"><span class="val" id="g-lov">s001</span></div>
+      <div class="row">To stretch <input type="range" id="g-hi" min="0" max="119" value="119"><span class="val" id="g-hiv">s120</span></div>
+      <div class="row">Cut off above <input type="range" id="g-cut" min="1080" max="20960" step="20" value="20960"><span class="val" id="g-cutv">none</span></div>
+      <div class="row">Colours <select id="g-col"><option value="winding">by stretch</option><option value="plain">plain, picked in colour</option></select></div>
+      <div class="row">View <span class="seg"><button class="btn" type="button" data-v="side">Side on</button><button class="btn" type="button" data-v="top">From above</button></span></div>
+      <div class="row"><label class="sw"><input type="checkbox" id="g-thin"> Thin slice at the cut (spiral lines)</label></div>
+      <p class="note">Cut it lower and look from above to see the spiral at one height.</p>
+    </section>
+    <section class="card plain credit">
+      <p class="note">This sheet is not ours: it is brak's automatic unwrap of PHerc. 1545, made with adam's open tool <a href="https://github.com/adambetka2/HerculeX" target="_blank" rel="noopener">HerculeX</a> (MIT). Data: <a href="https://huggingface.co/datasets/broekzak/herculex_sheets" target="_blank" rel="noopener">broekzak/herculex_sheets</a>, CC BY-NC 4.0, shown here thinned. Scan: Vesuvius Challenge, CC BY-NC 4.0. Fibres: AFV v2 fibre set (praveenperera/afv-v2-fibers).</p>
+    </section>
+  </aside>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="v3d.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (i) { return document.getElementById(i); };
+  var b = $("g-infobtn"), p = $("g-info");
+  function setInfo(o) { p.hidden = !o; b.setAttribute("aria-expanded", String(o)); }
+  b.addEventListener("click", function (e) { e.stopPropagation(); setInfo(p.hidden); });
+  $("g-infoclose").addEventListener("click", function () { setInfo(false); b.focus(); });
+  document.addEventListener("click", function (e) { if (!p.hidden && !p.contains(e.target)) setInfo(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setInfo(false); });
+
+  var T = window.THREE, msg = $("g-msg");
+  if (!T || !window.V3D || !window.V3D.Viewer) { msg.textContent = "The 3D view could not start in this browser."; return; }
+  var DIR = "herculex/", META = null, meshes = [], cur = 60, lo = 0, hi = 119, only = false, colMode = "winding";
+  var vw, C = [0, 0, 0], H = 1500, HXY = 1500, plane = new T.Plane(new T.Vector3(0, -1, 0), 1e9), floor = new T.Plane(new T.Vector3(0, 1, 0), 1e9), thin = false;
+
+  /* Unroll, third version (2 Dec 19:40, after her review: "it's still broken", "green and purple is going in the opposite direction").
+     v57-59: every point flew on a straight line to the flat strip, so pieces crossed the view. v61: the whole roll spun and
+     the two halves left in opposite directions; the crushed roll flailed as it spun and points fanned out on their way.
+     Now the roll stands still. The sheet's order along its length (its grid columns) is the order it comes off. Just
+     before a point's turn, it slides round the roll's surface, the short way, to the exit line, and from there straight out
+     along the strip. Both halves of the sheet go the same way (left): the first half (column 0 to the innermost turn)
+     leaves from the front of the roll, the second half (the sheet is a double spiral, folded at the core) from the back
+     and settles in a row below. The strip keeps the scan's heights while it comes off; in the last 8% it settles on
+     HerculeX's grid, the second half mirrored under the first (HxUnroll.flatOf gives that place).
+     Per point: aFlat (flat place), aRoll = (angle round the axis, radius, payout at which it reaches the exit, arm -1 first
+     half / +1 second half), aC = the roll's axis (x, z) at its height, aE = the roll's outline at its height (how the
+     radius changes with angle: cos, sin, cos 2, sin 2), so a sliding point follows the crushed shape.
+     Anything else can ride along (our fibres): HxUnroll.attrs(x, y, z, thinCol) gives {roll, c, e} for a point in view
+     coordinates (x = scan x - C[0], y = scan z - C[2], z = -(scan y - C[1]), see HxUnroll.view), flatOf(col, row) its flat
+     place, then HxUnroll.patch(material). */
+  var U = { uLA: { value: -1e6 }, uLB: { value: -1e6 }, uD: { value: 1 }, uFz: { value: 0 }, uF: { value: 0 }, uRowB: { value: 0 } };
+  var FL = null, RL = null, tNow = 0, mark = null, markMesh = null, PAY = 0.92, LEAD = 9000;
+  var HEAD = "attribute vec3 aFlat;\nattribute vec4 aRoll;\nattribute vec2 aC;\nattribute vec4 aE;\nuniform float uLA, uLB, uD, uFz, uF, uRowB;\nvarying float vFr;\n" +
+    "float hxF(float a) { return 1.0 + aE.x * cos(a) + aE.y * sin(a) + aE.z * cos(2.0 * a) + aE.w * sin(2.0 * a); }\n";
+  var BODY = [
+    "float kA = aRoll.w;",
+    "float uL = kA < 0.0 ? uLA : uLB;",
+    "float tgt = kA < 0.0 ? 1.5707963 : -1.5707963;",
+    "float del = atan(sin(tgt - aRoll.x), cos(tgt - aRoll.x));",
+    "float lead = abs(del) * aRoll.y + 1.0;",
+    "float sl = clamp((uL - (aRoll.z - lead)) / lead, 0.0, 1.0);",
+    "float ang = aRoll.x + del * sl;",
+    "float f0 = max(0.2, hxF(aRoll.x));",
+    "float rad = aRoll.y * max(0.2, hxF(ang)) / f0 * (1.0 + 0.04 * sin(3.14159265 * sl));",
+    "float dd = uL - aRoll.z;",
+    "float rr = dd > 0.0 ? smoothstep(0.0, uD, dd) : 0.0;",
+    "vec3 pR = vec3(aC.x + rad * cos(ang), position.y, aC.y + rad * sin(ang));",
+    "float rEx = aRoll.y * max(0.2, hxF(tgt)) / f0;",
+    "vec3 pF = vec3(aC.x - dd, position.y + (kA > 0.0 ? uRowB * smoothstep(0.0, -uRowB, dd) : 0.0), mix(aC.y + (kA < 0.0 ? rEx : -rEx), uFz, kA < 0.0 ? rr : smoothstep(0.5 * uD, 2.0 * uD, dd)));",
+    "vec3 pU = mix(dd > 0.0 ? pF : pR, aFlat, uF);",
+    "float cs = cos(del * sl), sn = sin(del * sl);",
+    "vec3 nR = vec3(normal.x * cs - normal.z * sn, normal.y, normal.x * sn + normal.z * cs);",
+    "float sett = max(rr, uF);",
+    "vFr = (dd > 0.0 || uF > 0.0) ? 1.0 : 0.0;"
+  ].join("\n  ");
+  function patch(mat, flatOnly) {
+    mat.customProgramCacheKey = function () { return flatOnly ? "hx-unroll3-seam" : "hx-unroll3"; };
+    mat.onBeforeCompile = function (sh) {
+      Object.keys(U).forEach(function (k) { sh.uniforms[k] = U[k]; });
+      // a triangle with one corner still on the roll and another already off would stretch across the view: not drawn
+      sh.fragmentShader = "varying float vFr;\n" + (flatOnly ? "varying float vS;\n" : "") + sh.fragmentShader.replace("void main() {", "void main() {\n  if (vFr > 0.001 && vFr < 0.999) discard;" +
+        (flatOnly ? "\n  if (vS < 0.999) discard;" : ""));       // seams between mosaic pieces: drawn only once a point has settled flat
+      sh.fragmentShader = sh.fragmentShader.split("( gl_FrontFacing )").join("( gl_FrontFacing || vFr > 0.5 )");   // off the roll: one even light, whichever way a triangle faces
+      sh.vertexShader = HEAD + (flatOnly ? "varying float vS;\n" : "") +
+        sh.vertexShader.replace("void main() {", "void main() {\n  " + BODY + (flatOnly ? "\n  vS = sett;" : ""))
+        .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize(mix(dd > 0.0 ? vec3(0.0, 0.0, 1.0) : nR, vec3(0.0, 0.0, 1.0), uF));")
+        .replace("#include <begin_vertex>", "vec3 transformed = pU;");
+    };
+    return mat;
+  }
+  function sstep(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function ss(e0, e1, x) { return sstep((x - e0) / (e1 - e0)); }
+  function lerpT(tab, x) { var i = Math.max(0, Math.min(tab.length - 2, Math.floor(x))), f = Math.max(0, Math.min(1, x - i)); return tab[i] + (tab[i + 1] - tab[i]) * f; }
+  /* The roll's shape, from every drawn grid point (view coordinates: x, height, z): its axis and its outline at each height. */
+  function buildRoll(meta, pts) {
+    var W = meta.windings, KT = Math.round(meta.grid[1] / meta.step[1]), cc = meta.inner_col, GS = 16 * meta.step[1];
+    var n = pts.length / 3, BH = 500, ymin = 1e9, ymax = -1e9, i, b, y;
+    for (i = 0; i < n; i++) { if (pts[i * 3] === 65535) continue; y = pts[i * 3 + 2] - C[2]; if (y < ymin) ymin = y; if (y > ymax) ymax = y; }
+    var NB = Math.max(1, Math.ceil((ymax - ymin + 1) / BH)), cnt = new Int32Array(NB), fill = new Int32Array(NB), ax = [], az = [], bx = [], bz = [];
+    function band(yy) { return Math.max(0, Math.min(NB - 1, Math.floor((yy - ymin) / BH))); }
+    for (i = 0; i < n; i++) if (pts[i * 3] !== 65535) cnt[band(pts[i * 3 + 2] - C[2])]++;
+    for (b = 0; b < NB; b++) { ax.push(new Float32Array(cnt[b])); az.push(new Float32Array(cnt[b])); }
+    for (i = 0; i < n; i++) if (pts[i * 3] !== 65535) { b = band(pts[i * 3 + 2] - C[2]); ax[b][fill[b]] = pts[i * 3] - C[0]; az[b][fill[b]] = -(pts[i * 3 + 1] - C[1]); fill[b]++; }
+    function fillNaN(a) {
+      var last = -1, j, k2;
+      for (j = 0; j < a.length; j++) if (!isNaN(a[j])) { if (last < 0) for (k2 = 0; k2 < j; k2++) a[k2] = a[j]; else for (k2 = last + 1; k2 < j; k2++) a[k2] = a[last] + (a[j] - a[last]) * (k2 - last) / (j - last); last = j; }
+      for (k2 = last + 1; k2 < a.length; k2++) a[k2] = last >= 0 ? a[last] : 0;
+      return a;
+    }
+    function smooth(a, h) { var o = [], j, k2; for (j = 0; j < a.length; j++) { var s = 0, m = 0; for (k2 = Math.max(0, j - h); k2 <= Math.min(a.length - 1, j + h); k2++) { s += a[k2]; m++; } o.push(s / m); } return o; }
+    for (b = 0; b < NB; b++) {                                  // the axis: median x and z of the sheet in each 500-voxel height band
+      if (cnt[b] >= 200) { var sx = ax[b].slice().sort(), sz = az[b].slice().sort(); bx.push(sx[cnt[b] >> 1]); bz.push(sz[cnt[b] >> 1]); } else { bx.push(NaN); bz.push(NaN); }
+    }
+    bx = smooth(fillNaN(bx), 2); bz = smooth(fillNaN(bz), 2);
+    function axisAt(yy) { var f = Math.max(0, (yy - ymin) / BH - 0.5); return [lerpT(bx, f), lerpT(bz, f)]; }
+    // the outline: in each band, the 95th-percentile radius in 36 directions, then its first two harmonics
+    var NA = 36, E = [[], [], [], []];
+    for (b = 0; b < NB; b++) {
+      var bins = [], a, j, mean = 0, got = 0, env = [];
+      for (a = 0; a < NA; a++) bins.push([]);
+      var cb = axisAt(ymin + (b + 0.5) * BH);
+      for (j = 0; j < cnt[b]; j += 2) { var dx = ax[b][j] - cb[0], dz = az[b][j] - cb[1]; bins[Math.floor((Math.atan2(dz, dx) + Math.PI) / (2 * Math.PI) * NA) % NA].push(Math.hypot(dx, dz)); }
+      for (a = 0; a < NA; a++) { if (bins[a].length > 15) { bins[a].sort(function (u, v) { return u - v; }); env.push(bins[a][Math.floor(bins[a].length * 0.95)]); mean += env[a]; got++; } else env.push(NaN); }
+      if (got < NA / 2) { for (j = 0; j < 4; j++) E[j].push(NaN); continue; }
+      env = fillNaN(env); mean = 0; for (a = 0; a < NA; a++) mean += env[a] / NA;
+      var co = [0, 0, 0, 0];
+      for (a = 0; a < NA; a++) { var th = (a + 0.5) / NA * 2 * Math.PI - Math.PI, v = env[a] / mean * 2 / NA; co[0] += v * Math.cos(th); co[1] += v * Math.sin(th); co[2] += v * Math.cos(2 * th); co[3] += v * Math.sin(2 * th); }
+      for (j = 0; j < 4; j++) E[j].push(co[j]);
+    }
+    for (i = 0; i < 4; i++) E[i] = smooth(fillNaN(E[i]), 1);
+    function outlineAt(yy) { var f = Math.max(0, (yy - ymin) / BH - 0.5); return [lerpT(E[0], f), lerpT(E[1], f), lerpT(E[2], f), lerpT(E[3], f)]; }
+    function attrs(x, yy, z, col) {                            // col: drawn (thinned) column, may be fractional
+      var c2 = axisAt(yy), arm = col <= cc ? -1 : 1;
+      return { roll: [Math.atan2(z - c2[1], x - c2[0]), Math.hypot(x - c2[0], z - c2[1]), (arm < 0 ? col : KT - 1 - col) * GS, arm], c: c2, e: outlineAt(yy) };
+    }
+    return { attrs: attrs, KT: KT, cc: cc, GS: GS, EA: cc * GS, EB: (KT - 1 - cc) * GS };
+  }
+  /* Uniforms for a moment t (0 rolled, 1 flat): both halves pay out together until 92%, then everything settles on the grid. */
+  function applyT(t) {
+    var p = Math.max(0, Math.min(1, t / PAY));
+    U.uLA.value = -LEAD + p * (RL.EA + LEAD + 1); U.uLB.value = -LEAD + p * (RL.EB + LEAD + 1);
+    U.uF.value = ss(PAY, 1, t);
+  }
+  function mix(a, b, f) { return a + (b - a) * f; }
+  function hxF(e, a) { return 1 + e[0] * Math.cos(a) + e[1] * Math.sin(a) + e[2] * Math.cos(2 * a) + e[3] * Math.sin(2 * a); }
+  function morphed(a) {                                         // the shader's sum for one point (a = {p, f, roll, c, e})
+    var r = a.roll, k = r[3], uL = k < 0 ? U.uLA.value : U.uLB.value, tgt = k < 0 ? Math.PI / 2 : -Math.PI / 2;
+    var del = Math.atan2(Math.sin(tgt - r[0]), Math.cos(tgt - r[0])), lead = Math.abs(del) * r[1] + 1, sl = Math.max(0, Math.min(1, (uL - (r[2] - lead)) / lead));
+    var ang = r[0] + del * sl, f0 = Math.max(0.2, hxF(a.e, r[0])), rad = r[1] * Math.max(0.2, hxF(a.e, ang)) / f0 * (1 + 0.04 * Math.sin(Math.PI * sl));
+    var dd = uL - r[2], p, rr = 0, uD = U.uD.value;
+    if (dd > 0) {
+      rr = ss(0, uD, dd); var rEx = r[1] * Math.max(0.2, hxF(a.e, tgt)) / f0;
+      p = [a.c[0] - dd, a.p[1] + (k > 0 ? U.uRowB.value * ss(0, -U.uRowB.value, dd) : 0), mix(a.c[1] + (k < 0 ? rEx : -rEx), U.uFz.value, k < 0 ? rr : ss(0.5 * uD, 2 * uD, dd))];
+    } else p = [a.c[0] + rad * Math.cos(ang), a.p[1], a.c[1] + rad * Math.sin(ang)];
+    var F = U.uF.value, o = [mix(p[0], a.f[0], F), mix(p[1], a.f[1], F), mix(p[2], a.f[2], F)];
+    o.settled = Math.max(rr, F); return o;
+  }
+  /* A full-grid (column, row)'s place on the flat strip: both halves run left from the core; the second half is mirrored
+     in the row below (the sheet is folded at the core). gridOf is HerculeX's own unfolded layout (not drawn). */
+  function flatOf(col, row) { return col <= FL.cc ? [(col - FL.cc) * FL.g, row * FL.g - FL.h / 2, FL.fz] : [-(col - FL.cc) * FL.g, row * FL.g - FL.h / 2 - FL.h * 1.04, FL.fz]; }
+  function gridOf(col, row) { return [(col - FL.cc) * FL.g, row * FL.g - FL.h / 2, FL.fz]; }
+  function uOf(col) { return col < FL.cc ? col / FL.cc : (FL.K - col) / (FL.K - FL.cc); }           // kept for old callers
+  function attrsOf(x, y, z, col) { return RL.attrs(x, y, z, col); }
+  window.HxUnroll = { patch: patch, flatOf: flatOf, gridOf: gridOf, uOf: uOf, attrs: attrsOf, morphed: morphed, view: function (sx, sy, sz) { return [sx - C[0], sz - C[2], -(sy - C[1])]; }, t: function () { return tNow; } };
+  function hue(i, n) { var c = new T.Color(); c.setHSL((i / n) * 0.8, 0.55, 0.55); return c; }
+  function home() {
+    return { theta: 0.6, phi: 1.15, dist: H * 4.2, target: [0, 0, 0], min: 60, max: H * 12 };
+  }
+  function start(meta, buf) {
+    META = meta;
+    var W = meta.windings, n = W.length, bmin = meta.bounds[0], bmax = meta.bounds[1];
+    C = [(bmin[0] + bmax[0]) / 2, (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2];
+    H = Math.max(bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]) / 2; HXY = Math.max(bmax[0] - bmin[0], bmax[1] - bmin[1]) / 2;
+    var cv = $("g-cv");
+    FL = { g: meta.grid_step_vx || 16, K: meta.grid[1], cc: meta.inner_col * meta.step[1], h: meta.grid[0] * (meta.grid_step_vx || 16), fz: HXY * 1.4 };
+    FL.L = FL.K * FL.g;
+    var hm = home(); hm.max = Math.max(hm.max, FL.L * 3);
+    vw = new window.V3D.Viewer(cv, { fov: 32, near: 40, far: Math.max(H * 40, FL.L * 6), home: hm });
+    vw.renderer.localClippingEnabled = true;
+    var pts = new Uint16Array(buf), LIM2 = Math.pow(meta.max_edge_vx || 1e9, 2);
+    RL = buildRoll(meta, pts);
+    U.uD.value = HXY * 2; U.uFz.value = FL.fz; U.uRowB.value = -2.1 * H;
+    var NBH = 400, hA = new Float64Array(NBH), hB = new Float64Array(NBH);      // heights of each half, to lay the second strip just under the first
+    applyT(0);
+    function far(p, q) { var dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2]; return dx * dx + dy * dy + dz * dz > LIM2; }
+    W.forEach(function (w, wi) {
+      var R = w.rows, K = w.cols, pos = new Float32Array(R * K * 3), ok = new Uint8Array(R * K), idx = [], jdx = [], r, k;
+      var fpos = new Float32Array(R * K * 3), froll = new Float32Array(R * K * 4), fc = new Float32Array(R * K * 2), fe = new Float32Array(R * K * 4);
+      for (r = 0; r < R; r++) for (k = 0; k < K; k++) {
+        var qq = r * K + k, col = (w.c0 + k) * meta.step[1], f = flatOf(col, r * meta.step[0]);
+        fpos[qq * 3] = f[0]; fpos[qq * 3 + 1] = f[1]; fpos[qq * 3 + 2] = f[2];
+      }
+      for (var q = 0; q < R * K; q++) {
+        var o = (w.at + q) * 3, x = pts[o], y = pts[o + 1], z = pts[o + 2];
+        if (x === 65535 || y === 65535 || z === 65535) continue;
+        ok[q] = 1; pos[q * 3] = x - C[0]; pos[q * 3 + 1] = z - C[2]; pos[q * 3 + 2] = -(y - C[1]);      // scan z is up in the view
+        var at = RL.attrs(pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2], w.c0 + (q % K));
+        froll.set(at.roll, q * 4); fc.set(at.c, q * 2); fe.set(at.e, q * 4);
+        (at.roll[3] < 0 ? hA : hB)[Math.max(0, Math.min(NBH - 1, Math.floor((pos[q * 3 + 1] / (2.4 * H) + 0.5) * NBH)))]++;
+      }
+      function P(q) { return [pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]]; }
+      var okKeep = ok;
+      for (r = 0; r + 1 < R; r++) for (k = 0; k + 1 < K; k++) {
+        if (w.c0 + k === RL.cc) continue;                         // the fold at the core: the two halves are not joined there
+        var a = r * K + k, bb = a + 1, c = a + K, d = c + 1;
+        if (ok[a] && ok[bb] && ok[c]) (far(P(a), P(bb)) || far(P(a), P(c)) || far(P(bb), P(c)) ? jdx : idx).push(a, c, bb);
+        if (ok[bb] && ok[c] && ok[d]) (far(P(bb), P(d)) || far(P(c), P(d)) || far(P(bb), P(c)) ? jdx : idx).push(bb, c, d);
+      }
+      var g = new T.BufferGeometry();
+      g.setAttribute("position", new T.BufferAttribute(pos, 3));
+      g.setAttribute("aFlat", new T.BufferAttribute(fpos, 3)); g.setAttribute("aRoll", new T.BufferAttribute(froll, 4)); g.setAttribute("aC", new T.BufferAttribute(fc, 2)); g.setAttribute("aE", new T.BufferAttribute(fe, 4));
+      g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+      var m = new T.Mesh(g, patch(new T.MeshLambertMaterial({ color: hue(wi, n), side: T.DoubleSide, clippingPlanes: [plane, floor] })));
+      m.frustumCulled = false; m.userData.i = wi; m.userData.ok = okKeep; meshes.push(m); vw.scene.add(m);
+      // Grid neighbours from different pieces of the mosaic are far apart in the roll (so not joined there) but side by
+      // side on the flat strip: these seam triangles share the points and show only where the sheet already lies flat.
+      if (jdx.length) {
+        var gj = new T.BufferGeometry();
+        ["position", "normal", "aFlat", "aRoll", "aC", "aE"].forEach(function (k2) { gj.setAttribute(k2, g.attributes[k2]); });
+        gj.setIndex(jdx);
+        var mj = new T.Mesh(gj, patch(new T.MeshLambertMaterial({ color: hue(wi, n), side: T.DoubleSide, clippingPlanes: [plane, floor] }), true));
+        mj.frustumCulled = false; m.add(mj);
+      }
+    });
+    $("g-count").textContent = Math.round(meta.area_cm2).toLocaleString("en-GB") + " cm\u00b2 \u00b7 " + n + " stretches";
+    msg.textContent = "Drag to turn, scroll to zoom, Shift-drag to slide, tap the sheet to pick a stretch.";
+    vw.onTap = function (x, y) {
+      var w = cv.clientWidth, h = cv.clientHeight, rc = new T.Raycaster();
+      rc.setFromCamera(new T.Vector2(x / w * 2 - 1, -(y / h) * 2 + 1), vw.camera);
+      var t = tNow;
+      if (t >= 0.999) {                                         // flat: hit the strip's plane, take the nearest point of the sheet
+        var hp = new T.Vector3(); if (!rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), -FL.fz), hp)) return;
+        var best = null, bd = 600 * 600;
+        meshes.forEach(function (mm, j) {
+          if (!mm.visible) return;
+          var fa = mm.geometry.attributes.aFlat.array, okk = mm.userData.ok;
+          for (var q = 0; q < okk.length; q++) if (okk[q]) { var ddx = fa[q * 3] - hp.x, ddy = fa[q * 3 + 1] - hp.y, d2 = ddx * ddx + ddy * ddy; if (d2 < bd) { bd = d2; best = [j, q]; } }
+        });
+        if (best) { cur = best[0]; setMark(best[0], best[1]); paint(); }
+        return;
+      }
+      if (t > 0.001) { msg.textContent = "Tap the sheet when it is rolled up or fully flat."; return; }
+      var hits = rc.intersectObjects(meshes.filter(function (m) { return m.visible; }), false).filter(function (hh) { return (plane.constant > 1e8 || hh.point.y <= plane.constant + 1e-3) && (floor.constant > 1e8 || hh.point.y >= -floor.constant - 1e-3); });
+      if (hits.length) { cur = hits[0].object.userData.i; setMark(cur, hits[0].face.a); paint(); }
+    };
+    markMesh = new T.Mesh(new T.SphereGeometry(1, 20, 14), new T.MeshBasicMaterial({ color: 0xff2d55, depthTest: false }));
+    markMesh.renderOrder = 10; markMesh.visible = false; vw.scene.add(markMesh);
+    var ring = new T.Mesh(new T.RingGeometry(1.6, 2.2, 32), new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide, depthTest: false }));
+    ring.renderOrder = 11; markMesh.add(ring);
+    var draw0 = vw.draw.bind(vw);
+    vw.draw = function () {                                     // keep the marker on its grid point and facing the camera
+      if (mark) {
+        var mp = morphed(mark); markMesh.position.set(mp[0], mp[1], mp[2]);
+        markMesh.scale.setScalar(Math.max(25, vw.o.dist * 0.008)); markMesh.quaternion.copy(vw.camera.quaternion);
+      }
+      draw0();
+    };
+    // a faint band under the part of the strip already paid out, so the flat sheet reads as one strip; its dark gaps are
+    // places the HerculeX sheet does not cover (the outer ends are mostly scraps: under a fifth of the grid filled)
+    band = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.12, side: T.DoubleSide, depthWrite: false }));
+    band.renderOrder = -1; band.visible = false; vw.scene.add(band);
+    function hq(h, f) { var tot = 0, i, c = 0; for (i = 0; i < NBH; i++) tot += h[i]; for (i = 0; i < NBH; i++) { c += h[i]; if (c >= tot * f) break; } return ((i + 0.5) / NBH - 0.5) * 2.4 * H; }
+    var aLo = hq(hA, 0.01), aHi = hq(hA, 0.99), bLo = hq(hB, 0.01), bHi = hq(hB, 0.93);
+    U.uRowB.value = -Math.max(0.1 * H, bHi - aLo + 0.08 * H);          // the second half's strip sits just under the first half's
+    ROWS = { top: Math.max(aHi, bHi), bot: bLo + U.uRowB.value };
+    wire(); unrollWire(); paint(); loadPatch();
+  }
+  /* One small piece with the real scan painted on (tools/herculex_patch.py): about 19 x 10 mm at 19 um a pixel. It rides
+     the unroll like everything else. The whole sheet is too big to paint here. */
+  var piece = null, band = null, fibres = null, ROWS = { top: 1, bot: -1 };
+  function updBand() {
+    if (!band) return;
+    var l = -Math.max(0, U.uLA.value), bh = 2 * H + (FL.h - 2 * H) * U.uF.value;   // under the first half's row
+    band.visible = false; band.scale.set(Math.max(1, -l), bh, 1); band.position.set(l / 2, 0, FL.fz - 6);
+  }
+  function loadPatch() {
+    fetch(DIR + "patch.json").then(function (r) { if (!r.ok) throw new Error("p"); return r.json(); }).then(function (pj) {
+      var G = pj.grid_xyz, R = G.length, K = G[0].length, st = pj.grid_step, w = pj.grid_window;
+      var pos = new Float32Array(R * K * 3), fl = new Float32Array(R * K * 3), ro = new Float32Array(R * K * 4), ca = new Float32Array(R * K * 2), ea = new Float32Array(R * K * 4), uv = new Float32Array(R * K * 2), idx = [];
+      for (var i = 0; i < R; i++) for (var j = 0; j < K; j++) {
+        var q = i * K + j, p = G[i][j], col = w.col0 + j * st, row = w.row0 + i * st, f = flatOf(col, row);
+        pos[q * 3] = p[0] - C[0]; pos[q * 3 + 1] = p[2] - C[2]; pos[q * 3 + 2] = -(p[1] - C[1]);
+        fl[q * 3] = f[0]; fl[q * 3 + 1] = f[1]; fl[q * 3 + 2] = f[2] + 2;
+        var at = RL.attrs(pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2], col / META.step[1]); ro.set(at.roll, q * 4); ca.set(at.c, q * 2); ea.set(at.e, q * 4);
+        uv[q * 2] = j / (K - 1); uv[q * 2 + 1] = 1 - i / (R - 1);
+        if (i + 1 < R && j + 1 < K) idx.push(q, q + K, q + 1, q + 1, q + K, q + K + 1);
+      }
+      var g = new T.BufferGeometry();
+      g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("aFlat", new T.BufferAttribute(fl, 3));
+      g.setAttribute("aRoll", new T.BufferAttribute(ro, 4)); g.setAttribute("aC", new T.BufferAttribute(ca, 2)); g.setAttribute("aE", new T.BufferAttribute(ea, 4)); g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      var tex = new T.TextureLoader().load(DIR + "patch.jpg", function () { vw.draw(); });
+      var mat = patch(new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, clippingPlanes: [plane, floor] }));
+      piece = new T.Mesh(g, mat); piece.frustumCulled = false; piece.renderOrder = 2; vw.scene.add(piece);
+      var mid = G[R >> 1][K >> 1];
+      var kp = Math.floor(w.col0 / META.step[1]), sj = 0;
+      META.windings.forEach(function (ww, j) { if (kp >= ww.c0 && kp < ww.c0 + ww.cols) sj = j; });
+      var mp0 = [mid[0] - C[0], mid[2] - C[2], -(mid[1] - C[1])], mat0 = RL.attrs(mp0[0], mp0[1], mp0[2], (w.col0 + (K >> 1) * st) / META.step[1]);
+      piece.userData = { stretch: sj, z: pj.z_range, p: mp0, f: flatOf(w.col0 + (K >> 1) * st, w.row0 + (R >> 1) * st), roll: mat0.roll, c: mat0.c, e: mat0.e };
+      $("p-go").disabled = false;
+      $("p-note").textContent = "About " + Math.round(w.cols * 16 * 9.362e-3) + " by " + Math.round(w.rows * 16 * 9.362e-3) + " mm at height " +
+        pj.z_range[0].toLocaleString("en-GB") + " to " + pj.z_range[1].toLocaleString("en-GB") + ", inside the Gilmans' band. You can see the papyrus fibres crossing.";
+      vw.draw();
+    }, function () { $("p-note").textContent = "The scan piece could not be loaded."; });
+    /* The community's AFV v2 fibres that lie on that piece of the sheet (file made by the fibre-check thread: scan x, y, z
+       per point plus the HerculeX full-grid row and column it sits on). They ride the unroll like the sheet does. Only the
+       parts within 8 voxels of this layer have a place on the sheet, so only those are drawn. */
+    fetch(DIR + "patch-fibres.json").then(function (r) { if (!r.ok) throw new Error("f"); return r.json(); }).then(function (fj) {
+      var pos = [], fl = [], ro = [], ca = [], ea = [], colr = [], idx = [], n = 0, shown = 0;
+      var CH = [1.0, 0.82, 0.25], CV = [0.35, 0.9, 1.0];                    // horizontal fibres warm, vertical fibres cool
+      fj.fibres.forEach(function (fb) {
+        var X = fb.xyz, F = fb.flat, m = X.length / 3, prev = -1, any = false, cc3 = fb.f === "H" ? CH : CV;
+        for (var i = 0; i < m; i++) {
+          var row = F[i * 3], col = F[i * 3 + 1];
+          if (row == null || col == null) { prev = -1; continue; }
+          var x = X[i * 3] - C[0], y = X[i * 3 + 2] - C[2], z = -(X[i * 3 + 1] - C[1]), f = flatOf(col, row), at = RL.attrs(x, y, z, col / META.step[1]);
+          pos.push(x, y, z); fl.push(f[0], f[1], f[2] + 6); ro.push(at.roll[0], at.roll[1], at.roll[2], at.roll[3]); ca.push(at.c[0], at.c[1]);
+          ea.push(at.e[0], at.e[1], at.e[2], at.e[3]); colr.push(cc3[0], cc3[1], cc3[2]);
+          // a fibre whose points fall in two places on the sheet: no line across the gap
+          if (prev >= 0 && Math.abs(col - F[(i - 1) * 3 + 1]) + Math.abs(row - F[(i - 1) * 3]) < 24) { idx.push(prev, n); any = true; }
+          prev = n; n++;
+        }
+        if (any) shown++;
+      });
+      var g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("aFlat", new T.Float32BufferAttribute(fl, 3));
+      g.setAttribute("aRoll", new T.Float32BufferAttribute(ro, 4)); g.setAttribute("aC", new T.Float32BufferAttribute(ca, 2));
+      g.setAttribute("aE", new T.Float32BufferAttribute(ea, 4)); g.setAttribute("color", new T.Float32BufferAttribute(colr, 3));
+      g.setAttribute("normal", new T.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setIndex(idx);
+      var fm = patch(new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, clippingPlanes: [plane, floor] }));
+      fm.customProgramCacheKey = function () { return "hx-unroll3-line"; };
+      fibres = new T.LineSegments(g, fm); fibres.frustumCulled = false; fibres.renderOrder = 3; fibres.visible = $("f-show").checked; vw.scene.add(fibres);
+      $("f-n").textContent = shown + " fibres";
+      $("f-note").textContent = "Yellow is the fibre set's horizontal fibres (H), blue its vertical ones (V). Only the parts within 8 voxels of this layer are drawn (" +
+        shown + " of " + fj.fibres_in_box.toLocaleString("en-GB") + " fibres in the box)." +
+        (document.documentElement.hasAttribute("data-public") ? "" : " The fibres run along the HerculeX layers, but they do not sit at the exact depth of the HerculeX surface, so depth alone cannot say which layer a fibre belongs to.");      // our check's result: private
+      vw.draw();
+    }, function () { $("f-note").textContent = "The fibres could not be loaded."; });
+    $("f-show").addEventListener("change", function () { if (fibres) { fibres.visible = $("f-show").checked; vw.draw(); } });
+    $("p-show").addEventListener("change", function () { if (piece) { piece.visible = $("p-show").checked; vw.draw(); } });
+    $("p-go").addEventListener("click", function () {
+      if (!piece) return;
+      var d = piece.userData, mq = morphed(d);
+      vw.o.target.set(mq[0], mq[1], mq[2]);
+      if (mq.settled > 0.5) {                                            // flat: no height cut (it would cut the strip by row)
+        vw.o.theta = 0; vw.o.phi = Math.PI / 2; plane.constant = 1e9; floor.constant = 1e9; thin = false; $("g-thin").checked = false;
+        $("g-cut").value = "20960"; $("g-cutv").textContent = "none";
+      } else {                                                    // rolled: show only its stretch, cut to its heights, look from outside the roll
+        cur = d.stretch; only = true; $("g-only").checked = true; thin = false; $("g-thin").checked = false;
+        plane.constant = d.z[1] + 150 - C[2]; floor.constant = -(d.z[0] - 150 - C[2]);
+        $("g-cut").value = String(d.z[1] + 150); $("g-cutv").textContent = "z " + (d.z[1] + 150) + " (and below " + (d.z[0] - 150) + ")";
+        paint();
+        var a = Math.atan2(d.p[0], d.p[2]); vw.o.theta = a; vw.o.phi = Math.PI / 2;
+      }
+      vw.o.dist = 2600; vw.draw();
+    });
+  }
+  function setMark(wi, q) {
+    var w = META.windings[wi], g = meshes[wi].geometry, a = g.attributes.position.array, fa = g.attributes.aFlat.array, ra = g.attributes.aRoll.array, ca = g.attributes.aC.array, ea = g.attributes.aE.array;
+    var r = Math.floor(q / w.cols), k = q % w.cols, col = (w.c0 + k) * META.step[1], row = r * META.step[0];
+    mark = { p: [a[q * 3], a[q * 3 + 1], a[q * 3 + 2]], f: [fa[q * 3], fa[q * 3 + 1], fa[q * 3 + 2]], roll: Array.prototype.slice.call(ra, q * 4, q * 4 + 4), c: [ca[q * 2], ca[q * 2 + 1]], e: Array.prototype.slice.call(ea, q * 4, q * 4 + 4), col: col, row: row,
+      z: Math.round(a[q * 3 + 1] + C[2]) };
+    markMesh.visible = true;
+    $("u-facts").innerHTML = "<dt>Marker</dt><dd>" + (col * FL.g * 9.362e-4).toFixed(1) + " cm along, " + (row * FL.g * 9.362e-4).toFixed(1) + " cm up</dd>" +
+      "<dt>In the scan</dt><dd>x " + Math.round(a[q * 3] + C[0]) + ", y " + Math.round(-a[q * 3 + 2] + C[1]) + ", z " + mark.z + "</dd>" +
+      "<dt>Leaves the roll at</dt><dd>" + Math.round((Math.max(0, Math.min(1, (mark.roll[2] + LEAD) / ((mark.roll[3] < 0 ? RL.EA : RL.EB) + LEAD))) * PAY) * 100) + "% of the way</dd>";
+  }
+  var play = null, camFrom = null;
+  function setT(t, follow) {
+    tNow = Math.max(0, Math.min(1, t)); applyT(tNow); updBand();
+    $("u-t").value = String(Math.round(tNow * 1000));
+    $("u-tv").textContent = tNow <= 0 ? "rolled" : tNow >= 1 ? "flat" : Math.round(tNow * 100) + "%";
+    if (follow) {                                               // the camera backs off as the strip grows, facing it
+      if (!camFrom) camFrom = { d: vw.o.dist, th: vw.o.theta, ph: vw.o.phi, tg: vw.o.target.clone() };
+      var e = sstep(tNow), near = H * 4.2, farD = RL.EA * 1.15, midX = -RL.EA / 2;
+      var k2 = sstep(Math.min(1, tNow * 8)), two = Math.max(camFrom.d, (ROWS.top - ROWS.bot) * 2.3);      // far enough to hold both strips, one under the other
+      vw.o.dist = Math.max(Math.exp(Math.log(camFrom.d) + (Math.log(farD) - Math.log(camFrom.d)) * Math.pow(e, 1.6)), Math.exp(Math.log(camFrom.d) + (Math.log(two) - Math.log(camFrom.d)) * k2));
+      var k = Math.min(1, tNow * 4);
+      vw.o.theta = camFrom.th * (1 - k); vw.o.phi = camFrom.ph + (Math.PI / 2 - camFrom.ph) * k;
+      midX = -Math.min(Math.max(0, U.uLA.value) * 0.5, 0.10 * vw.o.dist);    // the roll stays in view, right of the middle, while the strip grows to the left
+      vw.o.target.set(camFrom.tg.x * (1 - e) + midX, camFrom.tg.y * (1 - e) + mix((ROWS.top + ROWS.bot) / 2 * k2, -0.52 * FL.h, Math.pow(e, 1.6)), camFrom.tg.z * (1 - e) + FL.fz * e);
+      if (tNow <= 0) { vw.o.dist = near; }
+    }
+    vw.draw();
+  }
+  function unrollWire() {
+    $("u-t").addEventListener("input", function () { stop(); setT(+$("u-t").value / 1000, true); });
+    $("u-t").addEventListener("change", function () { camFrom = null; });
+    function stop() { if (play) { cancelAnimationFrame(play.id); play = null; $("u-play").innerHTML = tNow >= 1 ? "&#9664; Roll up" : "&#9654; Unroll"; } }
+    $("u-play").addEventListener("click", function () {
+      if (play) { stop(); camFrom = null; return; }
+      var dir = tNow >= 1 ? -1 : 1, last = performance.now(); camFrom = null;
+      if (dir < 0) camFrom = { d: H * 4.2, th: 0.6, ph: 1.15, tg: new T.Vector3(0, 0, 0) };
+      $("u-play").innerHTML = "&#10074;&#10074; Pause";
+      play = { id: 0 };
+      (function step(now) {
+        var t = tNow + dir * (now - last) / 24000; last = now;     // 24 seconds end to end
+        setT(t, true);
+        if ((dir > 0 && tNow >= 1) || (dir < 0 && tNow <= 0)) { play = null; camFrom = null; $("u-play").innerHTML = tNow >= 1 ? "&#9664; Roll up" : "&#9654; Unroll"; return; }
+        play.id = requestAnimationFrame(step);
+      })(last);
+    });
+  }
+  function name(i) { return META.windings[i].id; }
+  function paint() {
+    var W = META.windings, n = W.length;
+    cur = Math.max(0, Math.min(n - 1, cur));
+    meshes.forEach(function (m, i) {
+      var inRange = i >= lo && i <= hi;
+      m.visible = only ? i === cur : inRange || i === cur;
+      var c = colMode === "plain" ? (i === cur ? new T.Color(0x00e5ff) : new T.Color(0x9aa3b2)) : hue(i, n);
+      if (colMode === "winding" && i === cur) c = new T.Color(0xffffff);
+      m.material.color.copy(c);
+      m.material.emissive = new T.Color(i === cur ? 0x1d4ed8 : 0x000000);
+      m.material.needsUpdate = true;
+      m.children.forEach(function (ch) { if (ch.material && ch.material.color) { ch.material.color.copy(c); ch.material.emissive = m.material.emissive; ch.material.needsUpdate = true; } });
+    });
+    var w = W[cur];
+    $("g-w").value = w.id;
+    $("g-prev").disabled = cur <= 0; $("g-next").disabled = cur >= n - 1;
+    $("g-facts").innerHTML = "<dt>Stretch</dt><dd>" + w.id + " (" + (cur + 1) + " of " + n + ")</dd>" +
+      "<dt>Along the sheet</dt><dd>" + w.along_cm[0].toFixed(0) + " to " + w.along_cm[1].toFixed(0) + " cm</dd>" +
+      "<dt>Heights</dt><dd>" + (w.z ? w.z[0].toLocaleString("en-GB") + " to " + w.z[1].toLocaleString("en-GB") : "none") + "</dd>" +
+      "<dt>Area drawn</dt><dd>" + w.area_cm2.toFixed(1) + " cm\u00b2</dd>" +
+      "<dt>Grid filled</dt><dd>" + (w.filled * 100).toFixed(0) + "%</dd>";
+    $("g-lov").textContent = name(lo); $("g-hiv").textContent = name(hi);
+    vw.draw();
+  }
+  function wire() {
+    var n = META.windings.length;
+    $("g-prev").addEventListener("click", function () { cur--; paint(); });
+    $("g-next").addEventListener("click", function () { cur++; paint(); });
+    $("g-w").addEventListener("change", function () {
+      var v = parseInt(String($("g-w").value).replace(/\D/g, ""), 10), i = -1;
+      META.windings.forEach(function (w, j) { if (parseInt(w.id.slice(1), 10) === v) i = j; });
+      if (i >= 0) cur = i; paint();
+    });
+    $("g-w").addEventListener("keydown", function (e) { e.stopPropagation(); });
+    $("g-only").addEventListener("change", function () { only = $("g-only").checked; paint(); });
+    $("g-lo").addEventListener("input", function () { lo = +$("g-lo").value; if (lo > hi) { hi = lo; $("g-hi").value = hi; } paint(); });
+    $("g-hi").addEventListener("input", function () { hi = +$("g-hi").value; if (hi < lo) { lo = hi; $("g-lo").value = lo; } paint(); });
+    function cut() {
+      var z = +$("g-cut").value, none = z >= 20960;
+      if (thin && none) { z = 6000; $("g-cut").value = z; none = false; }
+      plane.constant = none ? 1e9 : z - C[2];
+      floor.constant = thin && !none ? -(z - C[2] - 30) : 1e9;      // thin slice: keep only the 30 voxels below the cut
+      $("g-cutv").textContent = none ? "none" : "z " + z;
+      vw.draw();
+    }
+    $("g-cut").addEventListener("input", cut);
+    $("g-thin").addEventListener("change", function () { thin = $("g-thin").checked; cut(); });
+    $("g-col").addEventListener("change", function () { colMode = $("g-col").value; paint(); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-v]"), function (bt) {
+      bt.addEventListener("click", function () {
+        vw.reset();
+        if (bt.dataset.v === "top") { vw.o.theta = 0; vw.o.phi = 0.02; vw.o.target.set(0, (+$("g-cut").value < 20960 ? +$("g-cut").value : C[2]) - C[2], 0); vw.o.dist = HXY * 3.4; }
+        else { vw.o.theta = 0.6; vw.o.phi = Math.PI / 2; }
+        vw.draw();
+      });
+    });
+    $("g-in").addEventListener("click", function () { vw.zoom(0.75); });
+    $("g-out").addEventListener("click", function () { vw.zoom(1.33); });
+    $("g-reset").addEventListener("click", function () { vw.reset(); vw.draw(); });
+  }
+  function b64(s) { var bin = atob(s.trim()), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+  Promise.all([
+    fetch(DIR + "surfaces.json").then(function (r) { if (!r.ok) throw new Error("meta"); return r.json(); }),
+    fetch(DIR + "surfaces.b64.txt").then(function (r) { if (!r.ok) throw new Error("data"); return r.text(); })
+  ]).then(function (a) { start(a[0], b64(a[1])); }, function () { msg.textContent = "The sheet could not be loaded."; $("g-count").textContent = "not loaded"; });
+})();
+</script>
+<script src="nav.js"></script>
+</body>
+</html>
