@@ -13,7 +13,7 @@ from skimage.graph import MCP_Geometric
 
 BLK, CT_DIR = sys.argv[1:3]
 PREV = sys.argv[3] if len(sys.argv) > 3 else None
-GROW = int(os.environ.get("GROW", "7")); MC_STEP = int(os.environ.get("MC_STEP", "2"))
+GROW = int(os.environ.get("GROW", "7")); MC_STEP = int(os.environ.get("MC_STEP", "1"))      # MC_STEP 1: the surface keeps every voxel step of the scan
 D = json.load(open(os.path.join(BLK, "block.json")))
 me = D["meta"]; c0 = np.array(me["origin_xyz"], float)
 tax, n_out, zax = (np.array(me["axes"][k], float) for k in ("t", "n_out", "z"))
@@ -88,9 +88,9 @@ print("body voxels %d, share of papyrus given to a strand %.2f" % (int(body.sum(
 m = m_loc / np.linalg.norm(m_loc)
 
 # ---- bodies as one mesh, a piece index on every vertex ----
-# Papyrus fibres are flat ribbons lying in the sheet, so the bodies are grown in a grid turned to the sheet: up to RIB_IN voxels
-# sideways within the sheet, but only RIB_ACROSS voxels across it. Only the audited part of the block gets bodies.
-RIB_IN = int(os.environ.get("RIB_IN", "8")); RIB_ACROSS = int(os.environ.get("RIB_ACROSS", "3")); BTHR = float(os.environ.get("BTHR", "0.85")) * PAP
+# Papyrus fibres are thin flat ribbons lying in the sheet, so the bodies are made in a grid turned to the sheet: up to RIB_IN voxels
+# to each side within the sheet, but only RIB_ACROSS voxels to each side across it. Only the audited part of the block gets bodies.
+RIB_IN = int(os.environ.get("RIB_IN", "10")); RIB_ACROSS = int(os.environ.get("RIB_ACROSS", "1")); BTHR = float(os.environ.get("BTHR", "0.85")) * PAP
 e1 = np.cross(m, [1.0, 0.0, 0.0]); e1 /= np.linalg.norm(e1); e2 = np.cross(m, e1)
 R3 = np.array([e1, e2, m])                         # rows: sheet-grid axes in local (t, n, z)
 AUD = me["audit_half"]; PADB = int(os.environ.get("PADB", "14"))
@@ -107,22 +107,56 @@ depth2 = ndi.map_coordinates(S, [(L[..., 2] + TH) / sf["step"], (L[..., 0] + TH)
 zone = (np.abs(L[..., 0]) <= AUD + PADB) & (np.abs(L[..., 2]) <= AUD + PADB) & (depth2 >= -8) & (depth2 <= me["audit_depth"][1] + PADB + 2)
 del L, depth2
 lab2 = np.zeros(G2.shape, np.int32)
+# Every strand is swept sideways: from each point of its centre-line, step out to both sides within the sheet (at right angles to
+# the strand) for as long as the scan stays bright, up to RIB_IN voxels. A voxel two strands can reach goes to the nearer centre-line.
+# The sheet of voxels this gives follows the strand up and down through the sheet, so the ribbon stays thin even where a strand tilts.
+GP, WD, KK = [], [], []
 for k, p in enumerate(P):
     seg = np.linalg.norm(np.diff(p, axis=0), axis=1); n = np.maximum(np.ceil(seg / 0.5).astype(int), 1)
     dense = np.concatenate([p[i] + (p[i + 1] - p[i]) * np.linspace(0, 1, n[i], endpoint=False)[:, None] for i in range(len(seg))] + [p[-1:]])
-    ix = np.round(dense @ R3.T - lo2).astype(int)
-    ok = ((ix >= 0) & (ix < np.array(G2.shape))).all(axis=1); ix = ix[ok]
-    lab2[ix[:, 0], ix[:, 1], ix[:, 2]] = k + 1
-lab2[~zone] = 0
-allow = ((G2 > BTHR) | (lab2 > 0)) & zone
+    g = dense @ R3.T - lo2                             # sheet-grid coordinates; the third axis runs across the sheet
+    i = np.arange(len(g)); t = g[np.minimum(i + 8, len(g) - 1)] - g[np.maximum(i - 8, 0)]; t[:, 2] = 0      # direction over about 8 voxels of strand, kept in the sheet
+    nt = np.linalg.norm(t, axis=1); w = np.zeros_like(t); ok = nt > 1e-6
+    w[ok, 0] = -t[ok, 1] / nt[ok]; w[ok, 1] = t[ok, 0] / nt[ok]
+    GP.append(g); WD.append(w); KK.append(np.full(len(g), k + 1, np.int32))
+GP = np.concatenate(GP); WD = np.concatenate(WD); KK = np.concatenate(KK)
+SHP = np.array(G2.shape)
+
+
+def cell(q):                      # sheet-grid points -> voxel index and whether it lies inside the grid
+    ix = np.round(q).astype(int); return ix, ((ix >= 0) & (ix < SHP)).all(axis=1)
+
+
+ix0, in0 = cell(GP); in0[in0] = zone[ix0[in0, 0], ix0[in0, 1], ix0[in0, 2]]
+seed2 = np.zeros(G2.shape, bool); seed2[ix0[in0, 0], ix0[in0, 1], ix0[in0, 2]] = True
+allow = ((G2 > BTHR) | seed2) & zone
+near = np.full(G2.shape, np.inf, np.float32); own = np.zeros(G2.shape, np.int32)
+near[ix0[in0, 0], ix0[in0, 1], ix0[in0, 2]] = 0; own[ix0[in0, 0], ix0[in0, 1], ix0[in0, 2]] = KK[in0]
+SIDE = np.arange(0.5, RIB_IN + 0.01, 0.5)
+for final in (False, True):       # first pass: who is nearest to each voxel. Second pass: keep what each strand reaches without crossing another's voxels
+    if final:
+        lab2[ix0[in0, 0], ix0[in0, 1], ix0[in0, 2]] = own[ix0[in0, 0], ix0[in0, 1], ix0[in0, 2]]
+    for sgn in (1.0, -1.0):
+        alive = in0.copy()
+        for sd in SIDE:
+            ix, ok = cell(GP + sgn * sd * WD); alive &= ok
+            a = np.flatnonzero(alive); c = ix[a]
+            keep = allow[c[:, 0], c[:, 1], c[:, 2]]
+            if final:
+                keep &= own[c[:, 0], c[:, 1], c[:, 2]] == KK[a]
+            alive[a[~keep]] = False; a = a[keep]; c = c[keep]
+            if final:
+                lab2[c[:, 0], c[:, 1], c[:, 2]] = KK[a]
+            else:
+                b = sd < near[c[:, 0], c[:, 1], c[:, 2]]; c = c[b]
+                near[c[:, 0], c[:, 1], c[:, 2]] = sd; own[c[:, 0], c[:, 1], c[:, 2]] = KK[a[b]]
+del near, own
 flat = np.zeros((3, 3, 3), bool); flat[1, 1, 1] = flat[0, 1, 1] = flat[2, 1, 1] = flat[1, 0, 1] = flat[1, 2, 1] = True      # neighbours within the sheet
 across = np.zeros((3, 3, 3), bool); across[1, 1, :] = True                                                           # neighbours across the sheet
-steps = ["a" if (i * RIB_ACROSS) // RIB_IN != ((i + 1) * RIB_ACROSS) // RIB_IN else "f" for i in range(RIB_IN)]
-for kind in steps:
-    for fp in ([flat, across] if kind == "a" else [flat]):
-        dil = ndi.grey_dilation(lab2, footprint=fp)
-        new = (lab2 == 0) & allow & (dil > 0)
-        lab2[new] = dil[new]
+for fp in [flat] + [across] * RIB_ACROSS:              # one step within the sheet closes pinholes between the side steps; then the thickness
+    dil = ndi.grey_dilation(lab2, footprint=fp)
+    new = (lab2 == 0) & allow & (dil > 0)
+    lab2[new] = dil[new]
 body = lab2 > 0
 print("ribbon grid", G2.shape, "body voxels", int(body.sum()), "share of the zone's papyrus given to a strand %.2f" % ((body & (G2 > THR)).sum() / max(((G2 > THR) & zone).sum(), 1)), flush=True)
 # every body is meshed on its own, as a closed solid, so bodies come apart cleanly when the peel lifts them
@@ -144,9 +178,15 @@ verts = np.concatenate(VS); faces = np.concatenate(FS); vlab = np.concatenate(LS
 print("bodies meshed", len(VS), "too small to mesh", skipped)
 vloc = (verts + lo2) @ R3                          # sheet grid -> local (t, n, z)
 q = np.clip(np.round((vloc - ORG) * 4), 0, 65535).astype("<u2")
-import base64
-raw = q.tobytes() + vlab.astype("<u2").tobytes() + faces.astype("<u4").tobytes()      # the page host serves no binary files, so the mesh travels as base64 inside the JSON
-json.dump({"b64": base64.b64encode(raw).decode("ascii"), "nv": int(len(verts)), "nf": int(len(faces)), "scale": 0.25, "origin": ORG.tolist(), "grow_in_sheet": RIB_IN, "grow_across_sheet": RIB_ACROSS, "threshold": round(BTHR, 1),
-           "note": "b64 decodes to: positions: uint16 x3 per vertex, local (t, n, z) = origin + value * scale; then uint16 piece index per vertex; then uint32 x3 per triangle"},
+import base64, zlib
+# The page host serves no binary files, so the mesh travels as base64 inside the JSON. To keep it small each number is stored as
+# its step from the one before (wrapping at 16 bits for positions) and the whole is deflated; v3d.js undoes both.
+dq = np.diff(q.astype(np.int64), axis=0, prepend=0).astype("<u2")         # wraps modulo 65536; adding back modulo 65536 restores it
+df = np.diff(faces.reshape(-1).astype(np.int64), prepend=0).astype("<i4")
+raw = np.ascontiguousarray(dq.T).tobytes() + vlab.astype("<u2").tobytes() + df.tobytes()
+json.dump({"b64": base64.b64encode(zlib.compress(raw, 9)).decode("ascii"), "enc": "delta-deflate-1", "nv": int(len(verts)), "nf": int(len(faces)), "scale": 0.25, "origin": ORG.tolist(),
+           "grow_in_sheet": RIB_IN, "grow_across_sheet": RIB_ACROSS, "threshold": round(BTHR, 1),
+           "note": "b64 is zlib-deflated. Inflated: uint16 position steps, all x then all y then all z (running sum modulo 65536 gives the value; local (t, n, z) = origin + value * scale); "
+                   "then uint16 piece index per vertex; then int32 steps of the triangle index list (running sum gives the index)"},
           open(os.path.join(BLK, "bodies.json"), "w"))
 print("mesh vertices", len(verts), "triangles", len(faces), "file MB %.1f" % (os.path.getsize(os.path.join(BLK, "bodies.json")) / 1e6), flush=True)

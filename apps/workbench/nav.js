@@ -6,9 +6,12 @@
   var here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
   var onHowto = here.indexOf("howto") === 0;
   var pub = !window.claude;
-  /* Two modes of the same page: ?mode=view explores the scroll only; the default audits joins.
-     View mode hides everything marked .audit-only and switches off the answer keys, so nothing can be marked by accident. */
-  var params = new URLSearchParams(location.search), viewMode = !onHowto && params.get("mode") === "view";
+  /* Two modes of the same page. The default is Explore (view only); ?mode=audit audits joins.
+     Explore hides everything marked .audit-only, switches off the answer keys so nothing can be marked by accident,
+     shows every display option, and opens on a set look: fibre bodies, one colour per piece, both scan cuts, the whole block seen from above the corner of the cuts. */
+  // The public copy (html[data-public]) has the Audit joins tab as a mock (a preview of a planned feature; answers stay in the browser) and no voting links.
+  var publicCopy = document.documentElement.hasAttribute("data-public");
+  var params = new URLSearchParams(location.search), viewMode = !onHowto && params.get("mode") !== "audit";
   if (viewMode) {
     document.documentElement.setAttribute("data-mode", "view");
     window.addEventListener("keydown", function (e) {
@@ -16,14 +19,24 @@
       if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return;
       if ((e.key >= "1" && e.key <= "5") || ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.target && e.target.id === "b3"))) e.stopImmediatePropagation();
     }, true);
+    var H = window.BlockHooks = window.BlockHooks || {}, prev = H.onRender, firstLook = false;
+    H.onRender = function (st) {
+      if (prev) prev(st);
+      if (firstLook || !window.BlockApp || !window.BlockApp.apply) return;
+      firstLook = true;
+      setTimeout(function () {
+        window.BlockApp.apply({ join_marks: false, fibre_bodies: true, colour: "piece", strands: true, scan_join: false, scan_across: true, scan_upright: true, peel: 0,
+          camera: { theta: -2.5, phi: 1.1, dist: 700, target: [0, -40, 0] } });     // looking into the corner of the two scan cuts, outer surface at the back
+      }, 0);
+    };
   }
   var links = [
-    { href: "index.html?mode=view", label: "Explore (View only)", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", cur: viewMode },
-    { href: "index.html", label: "Audit joins", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !viewMode },
+    { href: "index.html", label: "Explore (View only)", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", cur: viewMode },
+    { href: "index.html?mode=audit", label: publicCopy ? "Audit joins (Mock)" : "Audit joins", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !viewMode },
     { href: "howto.html", label: "How to use it", icon: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01", cur: onHowto }
-  ];
-  if (pub) links.push({ href: REPO + "/blob/main/community/README.md", label: "How votes count", icon: "M5 13l4 4L19 7", ext: true },
-                      { href: REPO, label: "Code on GitHub", icon: "M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14", ext: true });
+  ].filter(Boolean);
+  if (pub && !publicCopy) links.push({ href: REPO + "/blob/main/community/README.md", label: "How votes count", icon: "M5 13l4 4L19 7", ext: true });
+  if (pub) links.push({ href: REPO, label: "Code on GitHub", icon: "M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14", ext: true });
 
   var css = document.createElement("style");
   css.textContent =
@@ -42,7 +55,7 @@
     ".vnav .lbl{opacity:0;transition:opacity .12s}.vnav.open .lbl{opacity:1}" +
     ".vnav hr{border:0;border-top:1px solid var(--line,#ddd);margin:6px 4px;width:auto}" +
     ".vnav .ext{font-size:.8em;color:var(--muted,#666)}" +
-    "html[data-mode=view] .audit-only,html[data-mode=view] .judges{display:none!important}" +
+    "html[data-mode=view] .audit-only,html[data-mode=view] .judges,html[data-mode=view] #b3more-opts>summary{display:none!important}" +
     "body.has-vnav{padding-left:var(--nav-rail);transition:padding-left .18s ease}" +
     "@media (min-width:1000px){body.has-vnav.vnav-open{padding-left:var(--nav-w)}}" +
     "@media (max-width:999px){.vnav.open{box-shadow:4px 0 24px rgba(0,0,0,.25)}}" +
@@ -51,7 +64,7 @@
 
   function icon(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
   var nav = document.createElement("nav");
-  nav.className = "vnav"; nav.setAttribute("aria-label", "Pages");
+  nav.className = "vnav"; nav.setAttribute("aria-label", "Pages"); nav.setAttribute("data-ship", "public");
   var OPEN_ICON = "M4 6h16M4 12h16M4 18h16", HIDE_ICON = "M15 6l-6 6 6 6";
   var html = '<div class="hdr"><span class="ttl">3D Workbench</span><button type="button" class="tog" aria-expanded="false" aria-controls="vnav-links">' + icon(OPEN_ICON) + '</button></div><hr><div id="vnav-links" style="display:flex;flex-direction:column;gap:4px">';
   links.forEach(function (l, i) {

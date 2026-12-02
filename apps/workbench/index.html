@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-no-pencil>
+<html lang="en" data-public>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,22 +7,27 @@
 <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0}</style>
 </head>
 <body>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#f5f3ee; --surface:#fffefb; --ink:#1c1b19; --muted:#655f56; --line:#d9d4c9; --soft:#ece8df;
-  --accent:#1b5fc4; --accent-soft:#e3ecfb; --on-accent:#ffffff; --bad:#b3261e; --good:#1c7a45;
-  --panel:#09090a; --fh:#ff9f1c; --fv:#2ec4ff; --partner:#7dff8a;
+  --bg:#F8FAFC; --surface:#FFFFFF; --ink:#0F172A; --ink2:#334155; --muted:#64748B; --line:#E2E8F0; --soft:#F1F5F9;
+  --accent:#2563EB; --accent-soft:#EFF6FF; --on-accent:#ffffff; --bad:#DC2626; --good:#047857; --good-bg:#ECFDF5; --good-line:#A7F3D0;
+  --warn:#92400E; --warn-bg:#FFFBEB; --warn-line:#FDE68A; --priv:#7E22CE; --priv-bg:#FAF5FF; --priv-line:#E9D5FF; --pick:#C2410C; --audit-bg:#EEF4FF;
+  --panel:#090D16; --fh:#ff9f1c; --fv:#4d7cff; --partner:#7dff8a;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#131314; --surface:#1c1c1e; --ink:#eceae5; --muted:#a8a39a; --line:#37373d; --soft:#26262a;
-    --accent:#86b4ff; --accent-soft:#1d2a44; --on-accent:#0b1a33; --bad:#ff8a80; --good:#6fd39b;
+    --bg:#0B1120; --surface:#111827; --ink:#E2E8F0; --ink2:#CBD5E1; --muted:#94A3B8; --line:#243044; --soft:#1A2333;
+    --accent:#60A5FA; --accent-soft:#172554; --on-accent:#0B1120; --bad:#F87171; --good:#34D399; --good-bg:#052E22; --good-line:#065F46;
+    --warn:#FCD34D; --warn-bg:#2A1F06; --warn-line:#6B4E0A; --priv:#D8B4FE; --priv-bg:#2A1140; --priv-line:#581C87; --pick:#FDBA74; --audit-bg:#131D36;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#131314; --surface:#1c1c1e; --ink:#eceae5; --muted:#a8a39a; --line:#37373d; --soft:#26262a;
-  --accent:#86b4ff; --accent-soft:#1d2a44; --on-accent:#0b1a33; --bad:#ff8a80; --good:#6fd39b;
+  --bg:#0B1120; --surface:#111827; --ink:#E2E8F0; --ink2:#CBD5E1; --muted:#94A3B8; --line:#243044; --soft:#1A2333;
+  --accent:#60A5FA; --accent-soft:#172554; --on-accent:#0B1120; --bad:#F87171; --good:#34D399; --good-bg:#052E22; --good-line:#065F46;
+  --warn:#FCD34D; --warn-bg:#2A1F06; --warn-line:#6B4E0A; --priv:#D8B4FE; --priv-bg:#2A1140; --priv-line:#581C87; --pick:#FDBA74; --audit-bg:#131D36;
   color-scheme: dark;
 }
 *{box-sizing:border-box}
@@ -52,6 +57,7 @@ kbd{font:600 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid
 .casehead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}
 .casehead h2{margin:0;font-size:1.3rem;font-variant-numeric:tabular-nums}
 .chip{font-size:.85rem;padding:3px 10px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.h1chip{font-size:.9rem;font-weight:600;letter-spacing:0;vertical-align:middle;margin-left:8px;position:relative;top:-3px}
 .chip.warn{background:transparent;border:1px solid var(--bad);color:var(--bad)}
 .sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .views{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -68,13 +74,12 @@ kbd{font:600 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid
 .c3wrap{position:relative;height:min(64vh,540px);min-height:320px;background:var(--panel);border-radius:8px;overflow:hidden}
 .c3wrap canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-2px}
 .c3wrap canvas:active{cursor:grabbing}
-.c3wrap canvas.ink{position:absolute;inset:0;pointer-events:none;cursor:default}
-.c3pen{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 66px)}
-.c3pen button{font:inherit;font-size:.85rem;font-weight:600;height:36px;padding:0 12px;border-radius:8px;border:1px solid #55555c;background:#1c1c1ecc;color:#fff;cursor:pointer}
-.c3pen button[aria-pressed=true]{background:#c9a2ff;border-color:#c9a2ff;color:#111}
-.c3pen button:disabled{opacity:.45;cursor:default}
-.c3pen span{color:#d8d5cd;font-size:.8rem}
-.sw.dots{background:none!important;border-top:4px dotted #c9a2ff;height:0;border-radius:0}
+.c3mode{position:absolute;left:50%;top:10px;transform:translateX(-50%);font:inherit;font-size:.82rem;font-weight:650;letter-spacing:.02em;padding:6px 12px;border-radius:999px;border:1px solid #8fd3ff;background:#0b2a3dcc;color:#cfeeff;cursor:pointer;white-space:nowrap}
+.c3mode[hidden]{display:none}
+.tools[hidden]{display:none}
+.tools.off label{opacity:.45}
+.mr{font-weight:650}
+#b3peelrow.demo #b3peel{outline:2px solid var(--accent);outline-offset:5px;border-radius:8px}
 .c3msg{position:absolute;left:12px;bottom:10px;margin:0;color:#d8d5cd;font-size:.85rem;pointer-events:none}
 .c3zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .c3zoom button{width:36px;height:36px;border-radius:8px;border:1px solid #55555c;background:#1c1c1ecc;color:#fff;font-size:1.2rem;line-height:1;cursor:pointer}
@@ -96,7 +101,14 @@ kbd{font:600 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .more>summary{cursor:pointer;padding:8px 0;color:var(--muted);font-size:.88rem;font-weight:600}
 .more[open]>summary{border-bottom:1px solid var(--soft)}
-[data-no-pencil] .pen-only{display:none!important}
+/* Every feature carries a tag: data-ship="public" ships in the public copy, data-ship="private" stays here.
+   The private page shows the tag; the public copy (data-public on <html>) hides the tags and every private part. */
+.card[data-ship]{position:relative}
+.card[data-ship]::after{content:"Public";position:absolute;top:-9px;right:14px;font-size:.66rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 8px;border-radius:999px;border:1px solid var(--good);color:var(--good);background:var(--surface);pointer-events:none}
+.card[data-ship=private]::after{content:"Private only";border-color:#7c5ce0;color:#7c5ce0}
+:not(.card)[data-ship=private]::after{content:"private";margin-left:6px;font-size:.62rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:#7c5ce0;color:#fff;align-self:center;white-space:nowrap}
+[data-public] [data-ship]::after{content:none}
+[data-public] [data-ship=private]{display:none!important}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;margin-right:6px}
 .ring{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:11px;height:11px;border:2px solid var(--good);vertical-align:middle;margin-right:6px}
@@ -122,6 +134,13 @@ kbd{font:600 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid
 .navb{width:32px;height:32px;font:600 .78rem system-ui,sans-serif;font-variant-numeric:tabular-nums;border-radius:6px;border:1.5px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;padding:0}
 .navb.done{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--ink)}
 .navb[aria-current=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pager{display:inline-flex;align-items:center;gap:6px}
+.pager .btn{min-width:44px;font-size:1.25rem;line-height:1;padding-top:8px;padding-bottom:10px}
+.pager input{width:4.2em;font:inherit;font-weight:650;font-variant-numeric:tabular-nums;text-align:center;padding:8px 4px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.pager .of{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:2px}
+.pub-only{display:none}
+.mocknote{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--ink);font-size:.9rem;line-height:1.35}
+[data-public] .pub-only{display:block}
 .split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
@@ -146,116 +165,405 @@ textarea{width:100%;min-height:150px;font:12px/1.4 ui-monospace,SFMono-Regular,M
 
 .c3wrap{height:min(72vh,760px);min-height:340px}
 .wrap{max-width:1280px}
+
+/* ---- App layout and look. The layout follows a Gemini Canvas mockup: a slim header, the 3D view alone in the middle,
+   and one scrolling panel on the right that holds the question, the controls and the smaller tools. Colours, type and
+   control shapes come from the same mockup (slate and blue, Inter, JetBrains Mono).
+   Narrow screens (a phone, an upright tablet) keep one scrolling column: question, view, controls. ---- */
+body{font-family:var(--sans);font-size:15px;-webkit-font-smoothing:antialiased}
+::selection{background:#DBEAFE;color:#1E3A8A}
+*{scrollbar-width:thin;scrollbar-color:#CBD5E1 transparent}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:999px}
+kbd{font-family:var(--mono);font-weight:500;background:var(--soft);border-width:1px;border-bottom-width:1px;border-radius:5px;color:var(--ink2)}
+.card{border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.lede{color:var(--ink2)}
+.chip{background:var(--soft);color:var(--ink2);font-weight:500;border-radius:6px}
+.btn{border-width:1px;border-radius:8px;font-size:.86rem;font-weight:500;color:var(--ink2);box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.btn:hover{background:var(--soft);border-color:var(--line)}
+.btn.primary{color:var(--on-accent);box-shadow:0 1px 2px rgba(37,99,235,.35)}
+.btn.primary:hover{background:var(--accent);border-color:var(--accent);filter:brightness(.93)}
+.status{font-size:.8rem}
+.more>summary{color:var(--ink);font-size:12px;font-weight:600}
+/* tags: what ships in the public copy and what stays private */
+.card[data-ship]::after{font-size:.6rem;font-weight:600;letter-spacing:.06em;padding:2px 8px;border-color:var(--good-line);background:var(--good-bg);color:var(--good)}
+.card[data-ship=private]::after{border-color:var(--priv-line);background:var(--priv-bg);color:var(--priv)}
+:not(.card)[data-ship=private]::after{font-size:.6rem;font-weight:600;letter-spacing:.06em;padding:2px 7px;border:1px solid var(--priv-line);background:var(--priv-bg);color:var(--priv)}
+.tools [data-ship=private]::after,.tools[data-ship=private]::after{align-self:flex-start}
+/* header */
+.appbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.appbar h1{font-size:.95rem;font-weight:600;letter-spacing:0;margin:0;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.appbar .logo{width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block}
+.appbar .h1chip{position:static;margin:0;font:500 11px var(--mono);background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:2px 6px}
+.pills{display:inline-flex;flex-wrap:wrap;gap:6px}
+.pills .chip{font-size:12px;padding:4px 8px;font-variant-numeric:tabular-nums}
+.ibtn{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;background:none;color:var(--muted);font:italic 700 12px/1 Georgia,"Times New Roman",serif;cursor:pointer;padding:0}
+.ibtn:hover,.ibtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+.ibtn:focus-visible{outline-offset:3px}
+.ibtn:focus-visible,.iclose:focus-visible,.c3zoom button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.appbar .pager{margin-left:8px;padding-left:16px;border-left:1px solid var(--line)}
+.appbar .pager .btn{min-width:34px;min-height:32px;padding:2px 8px 4px;font-size:1.15rem}
+.appbar .pager input{width:3.6em;padding:5px 4px;border-width:1px;font-weight:600;font-family:var(--mono);font-size:13px}
+.appbar .pager .of{font:500 12px var(--mono)}
+.appbar .prog{margin-left:auto;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;justify-content:flex-end}
+.appbar .prog b{font-size:.86rem;font-weight:600}
+.appbar .prog .status{margin:0;min-height:0}
+.info{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 44px 14px 16px;margin-bottom:12px}
+.info[hidden]{display:none}
+.info .lede{max-width:78ch;margin-bottom:10px;font-size:.9rem;line-height:1.6}
+.info .foot{margin:0;font-size:.78rem;line-height:1.55}
+.iclose{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:8px;border:0;background:none;color:var(--muted);font-size:1rem;cursor:pointer}
+.iclose:hover{background:var(--soft)}
+/* the question */
+.votecard .casehead{margin-bottom:10px;gap:6px 8px}
+.votecard{background:var(--audit-bg)}
+.votecard .audithead{margin:0 0 10px}
+  .votecard .jinfo{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px}
+.votecard .jinfo[hidden]{display:none}
+.votecard .casehead .ask{margin:0;font-size:1.1rem;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.votecard .ans,.votecard .btn:not(.primary){background:var(--surface)}
+.votecard .note input{background:var(--surface)}
+.votecard .casehead .chip{font-size:11.5px;padding:2px 8px}
+.ans{border-width:1px;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.ans b{font-weight:600}
+.ans:hover{background:var(--soft)}
+.ans[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ans[aria-pressed=true] b{color:var(--accent)}
+.note input{border-width:1px;background:var(--soft)}
+.note label{font-size:.82rem;font-weight:500;color:var(--muted)}
+/* sliders and the switch */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;height:18px;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;height:16px;width:16px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);margin-top:-5px}
+input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:var(--line)}
+input[type=range]::-moz-range-thumb{height:12px;width:12px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+input[type=range]:disabled{cursor:default}
+input[type=range]:disabled::-webkit-slider-thumb{background:#94A3B8}
+input[type=range]:disabled::-moz-range-thumb{background:#94A3B8}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:999px}
+.tools input.switch[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:36px;height:20px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.tools input.switch[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s}
+.tools input.switch[type=checkbox]:checked{background:var(--accent)}
+.tools input.switch[type=checkbox]:checked::after{transform:translateX(16px)}
+.tools input.switch[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* controls */
+.insphead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;margin-bottom:4px}
+.insphead h2{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.insphead .sel{font:400 11px var(--mono);color:var(--muted)}
+.insphead .sel.on{color:var(--pick);font-weight:500}
+.ctl .panel{margin-top:6px}
+.tools{font-size:.82rem;color:var(--ink2)}
+.tools label{font-weight:500}
+.gl{flex:0 0 auto;min-width:3.2em;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink)}
+.gl small{margin-left:8px;font-weight:400;font-size:11px;color:var(--muted)}
+.tools select{font:500 12px var(--sans);color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.tools .seg button{font-size:12px;font-weight:500;border-radius:8px;padding:6px 10px;color:var(--ink2)}
+.tools .seg button:hover{background:var(--soft)}
+.tools .seg.cam button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.scanchips{display:flex;flex-wrap:wrap;gap:6px}
+.scanchips label{font-size:11.5px;gap:6px;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.scanchips input[type=checkbox]{width:14px;height:14px}
+.paused{display:none;margin-left:8px;font-size:10px;font-weight:500;padding:2px 6px;border-radius:5px;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn);white-space:nowrap}
+#b3scanrow.off .paused{display:inline-block}
+.mr{font-weight:600;color:var(--ink);align-items:flex-start;gap:12px;cursor:pointer}
+.mrtxt{display:flex;flex-direction:column;gap:2px;font-size:12px}
+.mrtxt small{font-weight:400;font-size:11px;line-height:1.4;color:var(--muted)}
+.layers{flex-direction:column;align-items:stretch}
+.mrbait{padding:12px 12px 12px 14px;border-radius:12px;border:1.5px solid transparent;align-items:center;
+  background:linear-gradient(135deg,rgba(96,165,250,.16),rgba(167,139,250,.16) 55%,rgba(244,114,182,.14)) padding-box,linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(120deg,#3B82F6,#8B5CF6 55%,#EC4899) border-box;
+  box-shadow:0 6px 18px rgba(99,102,241,.16);transition:transform .15s,box-shadow .15s}
+.mrbait:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(99,102,241,.28)}
+.mrbait .mrname{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:700}
+.mrbait .mrspark{font-size:14px;line-height:1;background:linear-gradient(120deg,#3B82F6,#EC4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mrbait .mrtag{font:700 9.5px/1 var(--sans);font-style:normal;letter-spacing:.07em;text-transform:uppercase;padding:4px 7px;border-radius:999px;color:#fff;background:linear-gradient(120deg,#6366F1,#EC4899);white-space:nowrap}
+.mrbait small{font-size:11.5px;color:var(--ink2)}
+.mrbait input.switch[type=checkbox]:not(:checked){background:#C4B5FD;animation:mrbait 1.8s ease-out infinite}
+.mrbait input.switch[type=checkbox]:checked{background:linear-gradient(120deg,#6366F1,#EC4899)}
+.mrbait.tried .mrtag{display:none}
+.mrbait.tried input.switch[type=checkbox]:not(:checked){animation:none;background:var(--line)}
+@keyframes mrbait{0%{box-shadow:0 0 0 0 rgba(139,92,246,.6)}100%{box-shadow:0 0 0 10px rgba(139,92,246,0)}}
+@media (prefers-reduced-motion:reduce){.mrbait input.switch[type=checkbox]:not(:checked){animation:none}.mrbait:hover{transform:none}}
+.pager .tick{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:50%;background:#16A34A;color:#fff;margin-left:2px;visibility:hidden}
+.pager .tick.on{visibility:visible}
+.layers .mr{justify-content:space-between}
+.peelbox{flex:1 1 100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.peelbox[hidden]{display:none}
+.peelbox .prow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.peelbox .plab{font-size:12px;font-weight:500;color:var(--ink2)}
+.peelbox .val{font:500 11px var(--mono);color:var(--accent);min-width:0}
+.peelbox .peelline{display:flex;align-items:center;gap:8px}
+.peelbox .grow{flex:1}
+.peelbox input[type=range]{width:100%}
+.peelbox .step{flex:none;width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);font:700 13px var(--sans);cursor:pointer;padding:0}
+.peelbox .step:hover{background:var(--soft)}
+/* the 3D view and what floats on it */
+.viewcard{padding:8px}
+.v3{margin:0}
+.c3wrap{background:var(--panel);container-type:inline-size}
+.c3wrap .c3pen,.c3zoom,.c3foot .legend,.c3hint{background:rgba(15,23,42,.85);border:1px solid rgba(51,65,85,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 25px rgba(0,0,0,.35)}
+.c3wrap .c3pen{left:14px;top:14px;gap:2px;padding:4px;border-radius:12px;max-width:calc(100% - 76px)}
+.c3wrap .c3pen button{height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#CBD5E1;font-size:12px;font-weight:500}
+.c3wrap .c3pen button:first-child{background:#1E293B;color:#E2E8F0}
+.c3wrap .c3pen button:not(:disabled):hover{background:#334155;color:#fff}
+.c3wrap .c3pen button[aria-pressed=true]{background:#9333EA;color:#fff}
+.c3wrap .c3pen span{color:#94A3B8;font-size:11px;padding:0 6px}
+.c3wrap .c3pen span:empty{display:none}
+.c3wrap .c3pen[data-ship=private]::after{margin:0 4px 0 6px;background:rgba(59,7,100,.9);border-color:rgba(168,85,247,.4);color:#D8B4FE}
+.c3zoom{right:14px;top:14px;gap:2px;padding:4px;border-radius:12px}
+.c3zoom button{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#E2E8F0;font-size:1.05rem}
+.c3zoom button:hover{background:#1E293B;color:#fff}
+.c3zoom button[aria-expanded=true]{background:#E2E8F0;color:#0F172A}
+.c3mode{top:14px;padding:6px 14px;font-size:12px;font-weight:500;letter-spacing:0;border-color:rgba(59,130,246,.5);background:rgba(23,37,84,.9);color:#DBEAFE;box-shadow:0 10px 25px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.c3mode::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#60A5FA;margin-right:8px;animation:mrping 1.6s ease-out infinite}
+@keyframes mrping{0%{box-shadow:0 0 0 0 rgba(96,165,250,.7)}100%{box-shadow:0 0 0 8px rgba(96,165,250,0)}}
+@media (prefers-reduced-motion:reduce){.c3mode::before{animation:none}}
+.c3foot{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+.c3foot .c3msg{position:static;margin:0 0 0 4px;font-size:11px;color:#94A3B8;text-shadow:0 1px 2px #000}
+.c3foot .c3msg:empty{display:none}
+.c3foot .legend{margin:0;max-width:100%;border-radius:12px;padding:7px 14px;font-size:11px;color:#CBD5E1;gap:4px 16px}
+.c3foot .legend .sw{width:12px;height:4px;border-radius:999px}
+.c3foot .legend .sw.dot{width:8px;height:8px}
+.c3hint{position:absolute;right:62px;top:14px;max-width:min(360px,calc(100% - 76px));margin:0;padding:10px 14px;border-radius:12px;font-size:12px;line-height:1.5;color:#CBD5E1;z-index:2}
+.c3hint[hidden]{display:none}
+.view .c3hint span{color:inherit}
+@container (max-width:700px){.c3mode{top:60px}.c3hint{top:104px;right:14px}}
+/* the right panel */
+.insp .more textarea{min-height:110px}
+.vnav{font-size:14px!important}
+.vnav .ttl{font-weight:600}
+.vnav a{color:var(--ink2)!important;font-weight:500}
+.vnav a[aria-current=page]{color:var(--accent)!important;font-weight:600!important}
+@media (min-width:1000px) and (min-height:560px){
+  html,body{height:100%}
+  body{overflow:hidden;font-size:14px}
+  .wrap.app{position:relative;max-width:none;height:100%;margin:0;padding:0;display:flex;flex-direction:column}
+  .appbar{flex:none;flex-wrap:nowrap;margin:0;padding:8px 16px;min-height:56px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .appbar .pills{flex-wrap:nowrap;white-space:nowrap}
+  .appbar .prog{flex:1 1 0;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+  .appbar .prog .status{overflow:hidden;text-overflow:ellipsis}
+  .info{position:absolute;z-index:20;top:60px;left:16px;width:min(760px,calc(100% - 32px));max-height:calc(100% - 80px);overflow:auto;box-shadow:0 12px 40px rgba(15,23,42,.28);margin:0}
+  .work{flex:1;min-height:0;display:flex}
+  /* the middle: only the 3D view */
+  #blockapp{flex:1;min-width:0;display:flex}
+  .fold{flex:1;min-width:0;display:flex;flex-direction:column}
+  .viewcard{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
+  .viewcard .v3{flex:1;min-height:0;display:flex;flex-direction:column}
+  .viewcard .c3wrap{flex:1;min-height:0;height:auto;border-radius:0}
+  .viewcard[data-ship]::after{display:none}
+  .c3msg.insel{display:none}
+  /* the right: one scrolling panel */
+  .insp{flex:none;width:340px;overflow-y:auto;background:var(--surface);border-left:1px solid var(--line)}
+  .insp .card{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 16px}
+  .insp .card[data-ship]::after{top:12px;right:14px}
+  .insp .votecard .audithead{margin:0 0 12px}
+  .insp .votecard .casehead .ask{font-size:16px}
+  .insp .votecard .answers{grid-template-columns:1fr;gap:6px}
+  .insp .votecard .ans{padding:8px 10px;column-gap:10px;min-height:0}
+  .insp .votecard .ans kbd{grid-row:1/3;align-self:start;margin-top:1px}
+  .insp .votecard .ans b{font-size:13px;line-height:1.3}
+  .insp .votecard .ans small{grid-column:2;font-size:11.5px;line-height:1.35}
+  .insp .votecard .navrow{margin-top:10px;gap:8px}
+  .insp .votecard .btn{min-height:34px;padding:5px 12px}
+  .insp .votecard .note{flex:1 1 100%}
+  .insp .votecard .note input{padding:7px 9px;font-size:13px}
+  .insp .votecard .reveal{font-size:12px}
+  .ctl.card{padding:0}
+  .ctl .insphead{flex-direction:column;align-items:flex-start;padding:14px 16px 12px;margin:0;border-bottom:1px solid var(--soft);gap:4px}
+  .ctl .panel{border-top:0;margin:0;padding:2px 16px 6px}
+  .ctl .tools{flex-direction:column;align-items:stretch;margin:0;padding:16px 0;gap:10px;border-bottom:1px solid var(--soft)}
+  .ctl .tools:last-child{border-bottom:0}
+  .ctl .gl{display:flex;align-items:center;justify-content:space-between}
+  .ctl .seg.cam{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .ctl .seg.cam button{padding:8px 6px}
+  .ctl label.spread{justify-content:space-between}
+  .ctl label.spread input[type=range]{width:190px}
+  .ctl label.spread select{max-width:200px}
+  .ctl .tools[data-ship=private]::after{margin-left:0}
+  .insp .more>summary{padding:0 96px 0 0}
+  .insp .more[open]>summary{border-bottom:0;margin-bottom:8px}
+  .insp .card .tools{gap:8px}
+  .insp .card .lede{font-size:12px;line-height:1.5}
+}
+@media (max-width:999px),(max-height:559px){
+  .appbar .pager{margin-left:0;padding-left:0;border-left:0}
+  .ctl .tools{margin-top:0;padding:10px 0;border-bottom:1px solid var(--soft);gap:8px 18px}
+  .ctl .tools:last-child{border-bottom:0}
+  .ctl label.spread input[type=range]{width:150px}
+  .peelbox{max-width:420px}
+  .c3foot .legend{font-size:10.5px}
+}
+@media (max-width:820px){.answers{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.answers{grid-template-columns:1fr}}
+@media (max-width:560px){.appbar{padding-left:46px;min-height:44px}}
 </style>
-<div class="wrap">
-  <div id="blockapp">
-    <div class="top">
-      <div>
-        <h1>Edge block 1</h1>
-        <p class="lede" id="bk-what">Loading the block…</p>
-      </div>
-      <div class="prog audit-only" aria-live="polite">
-        <div><b id="bk-done">0 joins checked</b></div>
-        <div class="status" id="bk-status">Loading…</div>
-      </div>
+<div class="wrap app">
+  <header class="appbar" data-ship="public">
+    <h1><i class="logo" aria-hidden="true"></i>Edge block 1 <span class="chip h1chip">PHerc. 1545</span></h1>
+    <span class="pills" id="bk-pills" aria-label="Key figures"></span>
+    <button type="button" class="ibtn" id="bk-infobtn" aria-expanded="false" aria-controls="bk-info" aria-label="About this block" title="About this block">i</button>
+    <span class="pager audit-only" role="group" aria-label="Go to a join">
+      <button class="btn" id="bk-prev" type="button" aria-label="Previous join">‹</button>
+      <input id="bk-goto" type="number" inputmode="numeric" min="1" value="1" autocomplete="off" aria-label="Join number. Type one and press Enter.">
+      <span class="of" id="bk-of">/ 46</span>
+      <button class="btn primary" id="bk-next" type="button" aria-label="Next join">›</button>
+      <span class="tick" id="bk-tick" role="img" aria-label="This join has an answer" title="This join has an answer"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </span>
+    <div class="prog audit-only" aria-live="polite">
+      <b id="bk-done">0 checked</b>
+      <span class="status" id="bk-status">Loading…</span>
     </div>
-    <div class="card votecard audit-only">
+  </header>
+  <section class="info" id="bk-info" hidden aria-label="About this block">
+    <button type="button" class="iclose" id="bk-infoclose" aria-label="Close">✕</button>
+    <p class="lede" id="bk-what">Loading the block…</p>
+    <p class="foot pub-only">Scan: Vesuvius Challenge, PHerc. 1545, volume 20250821151648, CC BY-NC 4.0. Traced strands: AFV V2 fibre set (praveenperera/afv-v2-fibers). Joins and fibre bodies are our own estimates, not ground truth.</p>
+    <p class="foot" data-ship="private">Strands: the public AFV V2 fibre set for PHerc. 1545 (praveenperera/afv-v2-fibers), traced by a model from the scan. Scan: Vesuvius Challenge volume 20250821151648, 9.362 µm, CC BY-NC 4.0. The joins come from a simple rule of our own (a plain baseline we wrote to have something to check; it is not the Vesuvius Challenge's or the fibre model's): from a strand's end, the nearest end of another strand of the same direction within 0.37 mm, inside a 30° cone, pointing back. Fibre bodies are an estimate made here: each strand is grown outwards through the bright papyrus voxels around it, inside the yellow box only; papyrus with no traced strand stays uncoloured. The peel lifts strands along one fixed direction worked out from how the strands lie in this block, so it is a guide to the layers and not a true unroll.</p>
+  </section>
+  <div class="work" id="bk-work">
+  <div id="blockapp">
+   <div class="fold" id="bk-fold">
+    <div class="card votecard audit-only" id="bk-vote" data-ship="public">
+      <div class="insphead audithead"><h2>Audit</h2></div>
+      <p class="mocknote pub-only" data-ship="public"><b>Mock audit mode.</b> A preview of a planned feature: try it out. Your answers stay in this browser and are not sent anywhere.</p>
       <div class="casehead">
-        <h2 id="bk-title">Join</h2>
-        <span class="chip" id="bk-fam"></span><span class="chip" id="bk-gap"></span><span class="chip" id="bk-dep"></span><span class="chip" id="bk-ids"></span><span class="chip warn" id="bk-lab" hidden></span>
+        <h3 class="ask">Is this the same fibre?</h3>
+        <button type="button" class="ibtn" id="bk-jinfobtn" aria-expanded="false" aria-controls="bk-jinfo" aria-label="About this join" title="About this join">i</button>
+        <span class="sr" id="bk-title">Join</span>
+        <div class="jinfo" id="bk-jinfo" hidden>
+        <span class="chip" id="bk-fam"></span><span class="chip" id="bk-gap"></span><span class="chip" id="bk-dep"></span><span class="chip" id="bk-ids"></span>
+        </div>
       </div>
-      <p class="ask">Is this the same fibre?</p>
       <div class="answers" id="bk-answers"></div>
       <div class="navrow">
-        <button class="btn" id="bk-prev" type="button">← Previous</button>
-        <button class="btn primary" id="bk-next" type="button">Next →</button>
         <button class="btn" id="bk-nextopen" type="button">Next unchecked</button>
         <div class="note"><label for="bk-note">Note</label><input id="bk-note" type="text" maxlength="300" placeholder="Optional, for anything odd" autocomplete="off"></div>
       </div>
     </div>
-    <div class="card">
+    <div class="card viewcard" data-ship="public">
       <figure class="view v3">
-        <figcaption><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to pick it.<span class="pen-only"> With the pencil on, one finger draws and two fingers still zoom and slide.</span> The yellow box is the part being audited; the dots are the other joins.</span></figcaption>
         <div class="c3wrap">
           <canvas id="b3" tabindex="0" aria-label="3D view of the edge block: traced strands over the raw scan"></canvas>
-          <canvas id="b3ink" class="ink" aria-hidden="true"></canvas>
-          <div class="c3pen pen-only" role="group" aria-label="Pencil">
-            <button type="button" id="b3pen" aria-pressed="false">✎ Pencil</button>
-            <button type="button" id="b3undo" disabled>Undo</button>
-            <button type="button" id="b3wipe" disabled>Clear</button>
-            <span id="b3penmsg" role="status"></span>
+          <div class="c3zoom">
+            <button type="button" id="b3in" aria-label="Zoom in" title="Zoom in">+</button>
+            <button type="button" id="b3out" aria-label="Zoom out" title="Zoom out">−</button>
+            <button type="button" id="b3reset" aria-label="Reset the view to the whole block" title="Reset the view">⟲</button>
+            <button type="button" id="b3help" aria-expanded="false" aria-controls="b3hint" aria-label="How to move around" title="How to move around">?</button>
           </div>
-          <div class="c3zoom"><button type="button" id="b3in" aria-label="Zoom in">+</button><button type="button" id="b3out" aria-label="Zoom out">−</button></div>
-          <p class="c3msg" id="bk-msg" role="status"></p>
-        </div>
-        <div class="legend" aria-label="Colour key">
-          <span><i class="sw" style="background:#ff3cc8"></i>ends here</span>
-          <span><i class="sw" style="background:#78ff78"></i>would join</span>
-          <span><i class="sw" style="background:#fff;border:1px solid #888"></i>the join</span>
-          <span><i class="sw" style="background:var(--fh)"></i><i class="sw" style="background:var(--fv)"></i>touching the pair</span>
-          <span><i class="sw" style="background:#ffe84d"></i>picked</span>
-          <span class="pen-only"><i class="sw dots"></i>your pencil (notes only)</span>
-        </div>
-        <div class="panel">
-          <div class="tools">
-            <span class="gl">View</span>
-            <span class="seg" role="group" aria-label="Camera"><button type="button" data-v="join">This join</button><button type="button" data-v="home">Whole block</button><button type="button" data-v="side">Side on</button><button type="button" data-v="top">From outside</button></span>
-            <label><input type="checkbox" id="b3body"> Fibre bodies</label>
-            <label>Colours <select id="b3mode"><option value="focus">grey, join in colour</option><option value="turn">by turn label</option><option value="depth">by depth</option><option value="family">by direction</option><option value="piece">one per piece</option></select></label>
-          </div>
-          <div class="tools">
-            <span class="gl">Peel</span>
-            <label><span class="sr">Peel from the outer edge in</span><input type="range" id="b3peel" min="0" max="1000" step="1" value="0" style="width:min(46vw,300px)"></label>
-            <span class="seg"><button type="button" id="b3less" aria-label="Peel a little less">−</button><button type="button" id="b3more" aria-label="Peel a little more">+</button></span>
-            <span class="depth" id="b3peeltxt">nothing lifted</span>
-            <label>Spread <input type="range" id="b3gain" min="1" max="20" step="0.5" value="4" aria-label="Spread of lifted layers"></label>
-          </div>
-          <details class="more" id="b3more-opts">
-            <summary>More display options</summary>
-            <div class="tools">
-              <span class="gl">Show</span>
-              <label><input type="checkbox" id="b3col" checked> Strands</label>
-              <label class="pen-only"><input type="checkbox" id="b3ink-on" checked> Pencil notes</label>
+          <button type="button" class="c3mode" id="b3minority" hidden aria-label="Minority Report mode is on. Press to put the layers back and bring the scan back.">Minority Report mode: ON <span aria-hidden="true">✕</span></button>
+          <figcaption class="c3hint" id="b3hint" hidden><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to select it.<span class="audit-only"> The yellow box is the part being audited; the dots are the other joins.</span></span></figcaption>
+          <div class="c3foot">
+            <p class="c3msg" id="bk-msg" role="status"></p>
+            <div class="legend" aria-label="Colour key">
+              <span class="audit-only"><i class="sw" style="background:#ff3cc8"></i>ends here</span>
+              <span class="audit-only"><i class="sw" style="background:#78ff78"></i>would join</span>
+              <span class="audit-only"><i class="sw" style="background:#fff;border:1px solid #888"></i>the join</span>
+              <span class="audit-only"><i class="sw" style="background:var(--fh)"></i><i class="sw" style="background:var(--fv)"></i>touching the pair</span>
+              <span class="audit-only"><i class="sw dot" style="background:#fff"></i>other joins</span>
+              <span><i class="sw" style="background:#00f0ff"></i>selected</span>
             </div>
-            <div class="tools">
-              <span class="gl">Scan</span>
-              <label><input type="checkbox" id="b3local" checked> Through this join</label>
-              <label><input type="checkbox" id="b3p0" checked> Cut across</label>
-              <label><input type="checkbox" id="b3p1" checked> Cut upright</label>
-              <label>Strength <input type="range" id="b3alpha" min="15" max="100" step="5" value="100"></label>
-            </div>
-          </details>
+          </div>
         </div>
       </figure>
     </div>
-    <div class="card audit-only">
-      <h2>Label strands by turn, from the edge in</h2>
-      <p class="lede" style="margin-bottom:10px">Pull the peel until only the outermost layer has lifted, then label what lifted as turn 1. Pull further for turn 2. A strand's side comes from its direction, so the turn is the only thing to set. Two layers in a row with the same direction mean a layer was missed.</p>
-      <div class="tools">
-        <span>Turn <span class="seg"><button type="button" id="bk-tminus" aria-label="Previous turn">−</button></span> <b id="bk-turn" style="font-size:1.2rem">1</b> <span class="seg"><button type="button" id="bk-tplus" aria-label="Next turn">+</button></span></span>
-        <button class="btn primary" id="bk-labelbtn" type="button">Label lifted strands as turn 1</button>
-        <span class="depth" id="bk-lifted"></span>
-      </div>
-      <div class="tools">
-        <button class="btn" id="bk-pickbtn" type="button">Set picked strand to turn 1</button>
-        <button class="btn" id="bk-unpick" type="button">Remove picked strand's label</button>
-        <button class="btn" id="bk-clearturn" type="button">Clear this turn</button>
-        <label><input type="checkbox" id="b3hide"> Hide strands already labelled</label>
-      </div>
-      <p class="status" id="bk-turninfo"></p>
-      <p class="status" id="bk-labsum"></p>
-    </div>
-    <div class="split audit-only">
-      <div class="card"><h2>Joins in this block</h2><div class="grid" id="bk-grid"></div></div>
-      <div class="card"><h2>Labels and answers as text</h2><textarea id="bk-dump" readonly aria-label="Labels and answers as tab-separated text"></textarea></div>
-    </div>
-  
+   </div>
   </div>
-  <p class="foot">Strands: the public AFV V2 fibre set for PHerc. 1545 (praveenperera/afv-v2-fibers), traced by a model from the scan. Scan: Vesuvius Challenge volume 20250821151648, 9.362 µm, CC BY-NC 4.0. The joins come from a simple rule: from a strand's end, the nearest end of another strand of the same direction within 0.37 mm, inside a 30° cone, pointing back. Fibre bodies are an estimate made here: each strand is grown outwards through the bright papyrus voxels around it, inside the yellow box only; papyrus with no traced strand stays uncoloured. The peel lifts strands along one fixed direction worked out from how the strands lie in this block, so it is a guide to the layers and not a true unroll.</p>
+    <aside class="insp" id="bk-insp" aria-label="Question and controls">
+      <div id="bk-qslot"></div>
+      <div class="ctl card" data-ship="public">
+      <div class="insphead"><h2>Controls</h2><span class="sel" id="bk-sel">No strand selected</span></div>
+      <div class="panel">
+          <div class="tools">
+            <span class="gl">View <small>Camera</small></span>
+            <span class="seg cam" role="group" aria-label="Camera"><button type="button" data-v="join" class="audit-only">This join</button><button type="button" data-v="home">Whole block</button><button type="button" data-v="side">Side on</button><button type="button" data-v="top">From outside</button></span>
+            <label class="spread">Colours <select id="b3mode"><option value="focus">grey, join in colour</option><option value="depth">by depth</option><option value="family">by direction</option><option value="piece">one per strand</option></select></label>
+            <label class="spread">Fibre bodies <input type="checkbox" id="b3body"></label>
+          </div>
+          <div class="tools" id="b3scanrow">
+            <span class="gl">Scan <span class="paused">Paused in Minority Report mode</span></span>
+            <span class="scanchips">
+              <label class="audit-only"><input type="checkbox" id="b3local" checked> Through this join</label>
+              <label><input type="checkbox" id="b3p0" checked> Cut across</label>
+              <label><input type="checkbox" id="b3p1" checked> Cut upright</label>
+            </span>
+            <label class="spread">Opacity <input type="range" id="b3alpha" min="15" max="100" step="5" value="100"></label>
+          </div>
+          <div class="tools layers">
+            <label class="mr spread mrbait" id="b3mrbox"><span class="mrtxt"><span class="mrname"><span class="mrspark" aria-hidden="true">✦</span>Minority Report mode<i class="mrtag">Try me</i></span><small id="b3mrhint">Flip this switch and watch the scroll peel open, layer by layer.</small></span><input type="checkbox" class="switch" id="b3mr" role="switch"></label>
+            <div class="peelbox" id="b3peelrow" hidden>
+              <div class="prow"><span class="plab">Peel</span><span class="depth val" id="b3peeltxt">nothing lifted</span></div>
+              <div class="peelline"><button type="button" class="step" id="b3less" aria-label="Peel a little less">−</button><label class="grow"><span class="sr">Peel from the outer edge in</span><input type="range" id="b3peel" min="0" max="1000" step="1" value="0"></label><button type="button" class="step" id="b3more" aria-label="Peel a little more">+</button></div>
+              <div class="prow"><label class="plab" for="b3gain">Spread</label></div>
+              <input type="range" id="b3gain" min="1" max="20" step="0.5" value="4" aria-label="Spread of lifted layers">
+            </div>
+          </div>
+          <div class="tools" id="b3showrow" data-ship="private">
+            <span class="gl">Show</span>
+            <label><input type="checkbox" id="b3col" checked> Strands</label>
+          </div>
+      </div>
+      </div>
+    <div class="card audit-only" id="bk-export" data-ship="public">
+      <details class="more">
+        <summary>Export as text</summary>
+        <p class="lede" style="margin:8px 0 0">Everything you have marked here, as a tab-separated table, to copy into a sheet or a file.</p>
+        <textarea id="bk-dump" readonly aria-label="Labels and answers as tab-separated text"></textarea>
+      </details>
+    </div>
+    </aside>
+  </div>
 </div>
+<script>
+/* Page layout: the info panel, the hint on the view, the reset button, and where the controls sit
+   (docked beside the view on a wide screen, under the view on a narrow one). */
+(function () {
+  "use strict";
+  function $(i) { return document.getElementById(i); }
+  var info = $("bk-info"), ib = $("bk-infobtn"), hint = $("b3hint"), hb = $("b3help"), fold = $("bk-fold");
+  function setInfo(o) { info.hidden = !o; ib.setAttribute("aria-expanded", String(o)); }
+  ib.addEventListener("click", function (e) { e.stopPropagation(); setInfo(info.hidden); });
+  var jb = $("bk-jinfobtn"), ji = $("bk-jinfo");      // the join's details (direction, gap, depth, strand ids) open on request
+  jb.addEventListener("click", function () { ji.hidden = !ji.hidden; jb.setAttribute("aria-expanded", String(!ji.hidden)); });
+  $("bk-infoclose").addEventListener("click", function () { setInfo(false); ib.focus(); });
+  var mq = window.matchMedia("(min-width:1000px) and (min-height:560px)");
+  document.addEventListener("click", function (e) { if (mq.matches && !info.hidden && !info.contains(e.target)) setInfo(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (!info.hidden) setInfo(false); if (!hint.hidden) setHint(false, true); } });
+  var seen = null; try { seen = localStorage.getItem("vc-hint-seen"); } catch (e) { /* blocked */ }
+  function setHint(o, remember) { hint.hidden = !o; hb.setAttribute("aria-expanded", String(o)); if (remember) { try { localStorage.setItem("vc-hint-seen", "1"); } catch (e) { /* blocked */ } } }
+  setHint(!seen, false);                         // shown on a first visit, then only when asked for
+  hb.addEventListener("click", function () { setHint(hint.hidden, true); });
+  $("b3reset").addEventListener("click", function () { var b = document.querySelector('#bk-insp .seg button[data-v="home"]'); if (b) b.click(); });
+  var cams = document.querySelectorAll("#bk-insp .seg.cam button");      // the last camera button pressed stays lit until the view is moved by hand
+  function lit(b) { Array.prototype.forEach.call(cams, function (c) { c.setAttribute("aria-pressed", String(c === b)); }); }
+  Array.prototype.forEach.call(cams, function (c) { c.addEventListener("click", function () { lit(c); }); });
+  ["pointerdown", "wheel"].forEach(function (ev) { $("b3").addEventListener(ev, function () { lit(null); }, { passive: true }); });
+  $("b3in").addEventListener("click", function () { lit(null); }); $("b3out").addEventListener("click", function () { lit(null); });
+  var mrb = $("b3mrbox"), tried = null; try { tried = localStorage.getItem("vc-mr-tried"); } catch (e) { /* blocked */ }
+  if (tried) mrb.classList.add("tried");         // the "Try me" tag and the pulse stop once the switch has been used on this device
+  $("b3mr").addEventListener("change", function () { mrb.classList.add("tried"); try { localStorage.setItem("vc-mr-tried", "1"); } catch (e) { /* blocked */ } });
+  var vote = $("bk-vote"), slot = $("bk-qslot");
+  function place() {                             // wide: the question sits at the top of the right panel. Narrow: above the view.
+    if (mq.matches) { if (vote.parentNode !== slot) slot.appendChild(vote); }
+    else if (vote.parentNode !== fold) fold.insertBefore(vote, fold.firstChild);
+    window.dispatchEvent(new Event("resize"));
+  }
+  if (mq.addEventListener) mq.addEventListener("change", place); else mq.addListener(place);
+  place();
+  var msg = $("bk-msg"), sel = $("bk-sel");      // the selected strand is named in the controls panel; other messages stay on the view
+  function showSel() {
+    var t = msg.textContent || "", m = /^Selected[^:]*:\s*(.*)$/.exec(t);
+    sel.textContent = m ? "Selected: " + m[1] : "No strand selected"; sel.classList.toggle("on", !!m); msg.classList.toggle("insel", !!m);
+  }
+  if (window.MutationObserver) new MutationObserver(showSel).observe(msg, { childList: true, characterData: true, subtree: true });
+  if (window.ResizeObserver) {                   // the 3D view redraws on a window resize; tell it when only its box changed
+    var wrap = document.querySelector(".c3wrap"), w = 0, h = 0;
+    new ResizeObserver(function () {
+      if (wrap.clientWidth === w && wrap.clientHeight === h) return;
+      w = wrap.clientWidth; h = wrap.clientHeight; window.dispatchEvent(new Event("resize"));
+    }).observe(wrap);
+  }
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="v3d.js"></script>
-<script src="vote.js"></script>
 <script src="nav.js"></script>
 <script src="block.js"></script>
 <script>

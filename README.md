@@ -1,22 +1,42 @@
 # vesuvius-unbound
 
-A little snail solving the Vesuvius Challenge: reading a rolled-up, carbonised Herculaneum scroll from its CT scan without opening it.
+A little snail working on the Vesuvius Challenge: reading a rolled-up, carbonised Herculaneum scroll from its CT scan without opening it.
 
-This repository starts with one tool, the **Scroll 3D workbench**. More will be added as the work goes on.
+This repository starts with one tool, the **3D Workbench**. More will come as the work goes on.
 
-![The workbench: traced strands and fibre bodies over the scan, with the outer layers lifted](docs/workbench.jpg)
+![The 3D Workbench: fibre bodies over two scan cuts of PHerc. 1545](docs/explore.jpg)
 
-## Help check fibre joins
+## Explore this block in 3D
 
-**Open the workbench: https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/**
+**Open it: https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/**
 
-No sign-up is needed to look around. Use **Explore (View only)** to look around, or **Audit joins** to check joins in 3D, then press **Send through GitHub** at the bottom of the page to send your answers as a GitHub issue. Votes are added up once a night; a join only counts as checked when enough careful voters agree, and nothing changes the data automatically. Guide: [How to use the workbench](https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/howto.html). Rules: [community/README.md](community/README.md). Thank you to everyone in [CONTRIBUTORS](community/CONTRIBUTORS.md).
+Nothing to install and no sign-up. Turn the block, zoom in, switch the scan cuts and colours, and tap a strand to pick it out. Guide: [How to use it](https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/howto.html).
 
-## The workbench in one paragraph
+Built on the community AFV v2 fibres (Qual's model, praveenperera's fibre set).
 
-A model (AFV V2) traced the scan of PHerc. 1545 into short strands, each one a piece of a papyrus fibre. Nobody has yet joined them into long fibres or said which turn of the roll each strand sits on. The workbench shows a small block of the scroll's outer edge in 3D: the strands drawn over the raw scan, a peel that lifts strands from the outer edge inwards, and the joins a simple rule would make (nearest facing end of the same direction within 0.37 mm and a 30 degree cone). A person can check each join against the scan and label strands by turn, working from the edge in. A join between two strands with different turn labels is a jump between sheets.
+## What you are looking at
 
-## Running it
+A model (AFV v2) traced the scan of PHerc. 1545 into short strands, each one a piece of a papyrus fibre. The page shows one small block, about 2 x 2 mm, from the outer edge of the roll: every traced strand in it, a "fibre body" grown around each strand from the bright papyrus in the scan, and two cuts through the raw scan to check them against.
+
+Nobody has yet joined these strands into long fibres, or said which turn of the roll each one sits on. Doing that across the whole scroll is what it takes to unroll it on a computer. This block is a place to look closely at the problem.
+
+## Minority Report mode
+
+![Minority Report mode: the outer layers lifted off the block](docs/peel.jpg)
+
+Flip the switch on the right and the block peels open from the outer edge inwards, one layer at a time, so you can see the sheets underneath. The Peel and Spread sliders take over from there.
+
+## Mock audit mode
+
+![Mock audit mode: one join, five answers](docs/audit.jpg)
+
+The **Audit joins (Mock)** tab is a preview of a planned feature. It walks you through the places where two traced strands could join, and asks whether they are the same fibre. Try it out: your answers stay in your own browser and are not sent anywhere.
+
+## More to come
+
+More blocks, loading a fibre set of your own to view in 3D, and a working audit mode, as the work goes on. If you would like to look at a block of your own choosing, say so in an issue.
+
+## Running it on your own computer
 
 It is a static page. From the repository folder:
 
@@ -25,17 +45,15 @@ cd apps/workbench
 python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000`. The page loads three.js from a public CDN, so it needs an internet connection. Answers, labels and pencil notes are kept in your own browser only.
+Then open `http://localhost:8000`. The page loads three.js from a public CDN, so it needs an internet connection. Mock audit answers are kept in your own browser only.
 
 ## What is here
 
 | Path | What it holds |
 | --- | --- |
-| `apps/workbench/` | The page (`index.html`, `v3d.js`, `block.js`) and the data of edge block 1 in `blk/b0/`: the strands and joins (`block.json`), scan slices (`.jpg`) and fibre bodies (`bodies.json`). |
-| `community/` | The nightly vote tally (`tally.py`), its output (`tally.json`), the contributor list, and the maintainer's overrides. |
-| `contributions/` | Vote files sent by pull request. |
+| `apps/workbench/` | The page (`index.html`, `v3d.js`, `block.js`, `nav.js`), the guide (`howto.html`), and the data of edge block 1 in `blk/b0/`: the strands (`block.json`), scan slices (`.jpg`) and fibre bodies (`bodies.json`). |
 | `tools/prep_block.py` | Builds a block from the public fibre set and scan. |
-| `tools/block_grow.py` | Grows each strand into a "fibre body" through the bright papyrus around it. |
+| `tools/block_grow.py` | Grows each strand into a fibre body through the bright papyrus around it. |
 
 ## Rebuilding block 1
 
@@ -54,10 +72,9 @@ python3 tools/block_grow.py apps/workbench/blk/b0 ct_cache
 - **Code** (the page and the scripts): MIT, see `LICENSE`.
 - **Data and pictures derived from the scan or the fibre set** (everything in `blk/` folders and `docs/`): CC BY-NC 4.0, the licence of their sources. Non-commercial use only, with credit to:
   - the scan: Vesuvius Challenge, PHerc. 1545, volume 20250821151648 (9.362 µm), CC BY-NC 4.0;
-  - the fibre set: AFV V2 fibres, `praveenperera/afv-v2-fibers` on Hugging Face, CC BY-NC 4.0.
-- **Votes** sent by contributors (issues labelled `votes`, `contributions/`, `community/tally.json`): CC BY-NC 4.0, credited to each contributor's GitHub name.
-- Fibre bodies and joins here are our own estimates made from those sources. They are not ground truth.
+  - the fibres: AFV v2, Qual's fibre model, run by praveenperera (`praveenperera/afv-v2-fibers` on Hugging Face), CC BY-NC 4.0.
+- Fibre bodies here are our own estimates made from those sources. They are not ground truth.
 
 ## Related work
 
-VC3D, in the Vesuvius Challenge's `villa` repository, is the community's desktop tool for viewing and segmenting scroll volumes. This workbench is a small browser page with a narrower job: checking fibre joins and labelling turns on one block at a time.
+VC3D, in the Vesuvius Challenge's `villa` repository, is the community's desktop tool for viewing and segmenting scroll volumes. This page is a small browser view with a narrower job: looking closely at the traced fibres in one block.

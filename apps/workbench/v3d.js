@@ -8,25 +8,92 @@
   var V3D = window.V3D = { ok: !!T };
   if (!T) return;
 
+  /* Hue-wheel colour codes (by depth) keep clear of hues that already mean something: the pink and the green of the join being
+     audited and the cyan of the selected strand. A hue asked for is squeezed into what is left of the colour wheel. */
+  var FREE = [[0, 0.28], [0.38, 0.46], [0.56, 0.84], [0.93, 1]], FREE_SUM = FREE.reduce(function (a, r) { return a + r[1] - r[0]; }, 0);
+  function freeHue(h) {
+    var x = (((h % 1) + 1) % 1) * FREE_SUM, i;
+    for (i = 0; i < FREE.length; i++) { if (x < FREE[i][1] - FREE[i][0]) return FREE[i][0] + x; x -= FREE[i][1] - FREE[i][0]; }
+    return 0;
+  }
   function hsl(id) {              // one steady colour per piece id
-    var h = (id * 0.61803398875) % 1, s = 0.62 + 0.3 * ((id * 0.137) % 1), l = 0.5 + 0.14 * ((id * 0.719) % 1);
+    // hue, strength and lightness each step through their own range, so neighbours differ in more than hue: dark, pale and vivid mixed
+    var h = freeHue(id * 0.61803398875), s = 0.42 + 0.55 * ((id * 0.7548776662) % 1), l = 0.36 + 0.4 * ((id * 0.5698402910) % 1);
     var c = new T.Color(); c.setHSL(h, s, l); return [c.r, c.g, c.b];
   }
-  var GREY = [0.46, 0.46, 0.5], FAM = { H: [1, 0.62, 0.11], V: [0.18, 0.77, 1] }, PINK = [1, 0.235, 0.784], GREEN = [0.47, 1, 0.47];
+  var GREY = [0.46, 0.46, 0.5], FAM = { H: [1, 0.62, 0.11], V: [0.3, 0.49, 1] }, SELECTED = 0x00f0ff, PINK = [1, 0.235, 0.784], GREEN = [0.47, 1, 0.47];
+
+  /* "One per strand" colours: a fixed set of 40 calm colours of mid lightness with no pastels, picked by tools/pick_colours.py to
+     be as far apart as the eye can tell (the look of the organisers' fibre renders, measured on their lit faces). They are handed
+     out so that strands lying against or across each other get colours that are far apart. Kept out of the set: the pink and
+     the green of the join being audited, and the neon cyan of the selected strand. */
+  var POOL = ["#724E06", "#0060A8", "#FC9666", "#008460", "#A21836", "#9CA8FC", "#A89C2A", "#723690", "#967266", "#2A8A9C", "#3C5A00", "#787896", "#8AA28A", "#065A5A", "#BA781E", "#00A2F6", "#A24218", "#7E7854", "#C0A88A", "#724E60",
+    "#5A902A", "#DE5A54", "#CC9C96", "#6678DE", "#484E72", "#4E664E", "#6C4836", "#9C0C60", "#5A5436", "#8A7200", "#D8A23C", "#C66636", "#A2A2C0", "#0C7824", "#426C7E", "#665AB4", "#965454", "#906C42", "#007ED8", "#C08A66"]
+    .map(function (h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; });
+  function lab(c) {               // sRGB (0-1) to CIE Lab, so "far apart" means far apart to the eye
+    var l = c.map(function (v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    var f = function (t) { return t > 0.008856 ? Math.pow(t, 1 / 3) : 7.787 * t + 16 / 116; };
+    var x = f((0.4124 * l[0] + 0.3576 * l[1] + 0.1805 * l[2]) / 0.95047), y = f(0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]), z = f((0.0193 * l[0] + 0.1192 * l[1] + 0.9505 * l[2]) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  }
+  var ALIKE = (function () {      // how alike two pool colours look: 1 = the same, towards 0 = very different
+    var L = POOL.map(lab);
+    return L.map(function (a) { return L.map(function (b) { return Math.exp(-Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2)) / 28); }); });
+  })();
+  function spreadColours(pieces) {          // -> { strand id: [r, g, b] }
+    var CELL = 8, REACH = 3, ids = [], at = {}, cells = [], grid = {}, k;       // strands up to about 24 voxels apart count as neighbours: a ribbon is up to 20 wide
+    pieces.forEach(function (pc) {
+      if (at[pc.id] === undefined) { at[pc.id] = ids.length; ids.push(pc.id); cells.push({}); }
+      for (k = 0; k < pc.q.length; k += 3) cells[at[pc.id]][Math.floor(pc.q[k] / CELL) + "," + Math.floor(pc.q[k + 1] / CELL) + "," + Math.floor(pc.q[k + 2] / CELL)] = 1;
+    });
+    cells.forEach(function (c, s) { Object.keys(c).forEach(function (key) { (grid[key] = grid[key] || []).push(s); }); });
+    var near = cells.map(function (c, s) {  // near[s] = { other strand: closeness }; the closer and the longer two strands run together, the more
+      var w = {}, dx, dy, dz;
+      Object.keys(c).forEach(function (key) {
+        var q = key.split(",").map(Number);
+        for (dx = -REACH; dx <= REACH; dx++) for (dy = -REACH; dy <= REACH; dy++) for (dz = -REACH; dz <= REACH; dz++) {
+          var o = grid[(q[0] + dx) + "," + (q[1] + dy) + "," + (q[2] + dz)], gap = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)), i;
+          if (o) for (i = 0; i < o.length; i++) if (o[i] !== s) w[o[i]] = (w[o[i]] || 0) + (REACH + 1 - gap);
+        }
+      });
+      var top = 0; Object.keys(w).forEach(function (o) { top = Math.max(top, w[o]); });
+      Object.keys(w).forEach(function (o) { w[o] = Math.sqrt(w[o] / top); });       // 1 = the closest neighbour of this strand
+      return w;
+    });
+    var crowd = near.map(function (w) { var t = 0; Object.keys(w).forEach(function (o) { t += w[o]; }); return t; });
+    var order = ids.map(function (_, s) { return s; }).sort(function (a, b) { return crowd[b] - crowd[a] || ids[a] - ids[b]; });   // the most crowded strands choose first
+    var got = [], used = POOL.map(function () { return 0; }), done = 0, out = {};
+    order.forEach(function (s) {
+      var best = 0, bestCost = Infinity, nb = Object.keys(near[s]).filter(function (o) { return got[o] !== undefined; });
+      for (k = 0; k < POOL.length; k++) {
+        var kk = (k + ids[s]) % POOL.length, worst = 0, sum = 0, i;                   // start the search at a different colour for each strand
+        for (i = 0; i < nb.length; i++) { var a = near[s][nb[i]] * ALIKE[kk][got[nb[i]]]; sum += a; if (a > worst) worst = a; }
+        // what counts most is the one neighbour it could be mistaken for; then all neighbours together; then a pull towards
+        // colours used less so far, so the whole set shows and not only its loudest members
+        var cost = worst + 0.5 * sum / Math.max(nb.length, 1) + 1.2 * used[kk] / Math.max(done, 1);
+        if (cost < bestCost - 1e-9) { bestCost = cost; best = kk; }
+      }
+      got[s] = best; used[best]++; done++; out[ids[s]] = POOL[best];
+    });
+    return out;
+  }
 
   function Viewer(canvas, opts) {
     var self = this;
     this.canvas = canvas;
     this.renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setClearColor(0x09090a, 1);
+    this.renderer.setClearColor(0x090d16, 1);
     this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(opts.fov || 32, 1, opts.near || 1, opts.far || 5000);
-    this.light = new T.DirectionalLight(0xffffff, 0.55);
-    this.scene.add(new T.AmbientLight(0xffffff, 0.7)); this.scene.add(this.light);
+    this.light = new T.DirectionalLight(0xffffff, 0.5);          // the main light sits up and to the left of the camera, so surfaces show their shape
+    this.head = new T.DirectionalLight(0xffffff, 0.25);          // a weaker one at the camera keeps whatever faces you from going dark
+    this.scene.add(new T.AmbientLight(0xffffff, 0.5)); this.scene.add(this.light); this.scene.add(this.head);
     this.home = opts.home; this.o = {}; this.reset();
     this.pending = false;
     var ptrs = {}, last = null, drawing = null;
+    /* Drawing mode, for an optional module (pencil.js): while pencil is true, one-finger drags go to onDraw instead of turning
+       the view, and after() runs after each frame. With no such module both stay unset and nothing changes. */
     this.pencil = false; this.onDraw = null; this.after = null;
     function pts() { return Object.keys(ptrs).map(function (k) { return ptrs[k]; }); }
     canvas.addEventListener("pointerdown", function (e) {
@@ -97,7 +164,10 @@
     var s = Math.sin(o.phi);
     this.camera.position.set(o.target.x + o.dist * s * Math.sin(o.theta), o.target.y + o.dist * Math.cos(o.phi), o.target.z + o.dist * s * Math.cos(o.theta));
     this.camera.lookAt(o.target); this.camera.updateMatrixWorld();
-    this.light.position.copy(this.camera.position);
+    var me = this.camera.matrixWorld.elements, ld = o.dist * 0.75;      // camera right = columns 0-2, up = 4-6
+    this.light.position.set(this.camera.position.x + ld * (me[4] * 0.9 - me[0] * 0.8), this.camera.position.y + ld * (me[5] * 0.9 - me[1] * 0.8), this.camera.position.z + ld * (me[6] * 0.9 - me[2] * 0.8));
+    this.light.target.position.copy(o.target); this.light.target.updateMatrixWorld();
+    this.head.position.copy(this.camera.position); this.head.target.position.copy(o.target); this.head.target.updateMatrixWorld();
     if (this.before) this.before();
     this.renderer.render(this.scene, this.camera);
     if (this.after) this.after();
@@ -270,36 +340,37 @@
       onPick: function (f) { onPick = f; }, state: st, viewer: vw
     };
   };
-  var TURN = [[0.2, 0.63, 0.17], [0.89, 0.1, 0.11], [0.12, 0.47, 0.71], [1, 0.5, 0], [0.42, 0.24, 0.6], [0.1, 0.75, 0.75], [0.85, 0.3, 0.6], [0.7, 0.7, 0.1]];
-  function turnColour(n, f) { var c = TURN[(n - 1) % TURN.length], k = f === "H" ? 1.25 : 0.8; return [Math.min(1, c[0] * k + (f === "H" ? 0.12 : 0)), Math.min(1, c[1] * k + (f === "H" ? 0.12 : 0)), Math.min(1, c[2] * k + (f === "H" ? 0.12 : 0))]; }
-  V3D.turnColour = turnColour;
-  function depthColour(v) { var c = new T.Color(); c.setHSL((((v / 44) % 1) + 1) % 1, 0.85, 0.56); return [c.r, c.g, c.b]; }
+  function depthColour(v) { var c = new T.Color(); c.setHSL(freeHue(v / 44), 0.85, 0.56); return [c.r, c.g, c.b]; }
 
   /* ---------- an edge block: every strand in a slab of the outer edge, with the joins to audit ---------- */
   V3D.block = function (canvas, onState) {
     var home = { theta: 0.5, phi: 1.0, dist: 1000, target: [0, -70, 0], min: 40, max: 20000 };
+    var JOIN_DIST = 850;      // how far back a join first opens: far enough to see where in the block it sits (330 was too close to tell)
     var u = { thr: { value: 1e9 }, gain: { value: 4 }, dir: { value: new T.Vector3(0, 1, 0) } };
     var vw = new Viewer(canvas, { home: home, near: 2, far: 60000 });
-    var st = { col: true, p0: true, p1: true, local: true, colour: "focus", alpha: 1, peel: 0, hideLabelled: false, bodies: false, gain: 4 };
-    var D = null, M = null, group = null, others = null, cur = -1, curGroup = null, dots = null, sel = null, planes = {}, omMin = 0, omMax = 1;
-    var loader = new T.TextureLoader(), onPick = null, base = "", marks = {}, labels = {}, bodies = null, bodyLab = null, bodyState = "none", onBodies = null;
+    var st = { col: true, p0: true, p1: true, local: true, colour: "focus", alpha: 1, peel: 0, bodies: false, gain: 4, guide: true };      // guide: show the join being audited and the dots of the other joins (off in Explore)
+    var D = null, M = null, group = null, others = null, cur = -1, curGroup = null, dots = null, sel = null, selHalo = null, own = {}, want = 0, planes = {}, omMin = 0, omMax = 1;
+    var loader = new T.TextureLoader(), onPick = null, base = "", marks = {}, modes = {}, hideFn = null, bodies = null, bodyLab = null, bodyState = "none", onBodies = null;
     function V(p) { return [p[0], p[1], -p[2]]; }                    // local (t, n, z) -> view
     function om(x, y, z) { return x * M.x + y * M.y + z * M.z; }      // outward coordinate of a view-space point
     function lift(o) { return u.gain.value * Math.max(0, o - u.thr.value); }
+    /* Optional modules can add colour modes (addColour: a function from a piece to [colour, tube radius]) and hide some
+       strands (setHide: a function from a piece to true or false). turns.js uses both for its turn labels. */
+    function hidden(pc) { return !!(hideFn && hideFn(pc)); }
     function paint(pc, mode) {      // colour and tube radius of one piece in a colour mode
-      var c, r = 1.0, lab = labels[pc.id];
-      if (mode === "turn") { c = lab ? turnColour(lab, pc.f) : GREY; r = lab ? 1.2 : 0.7; }
+      var c, r = 1.0;
+      if (modes[mode]) { var x = modes[mode](pc); c = x[0] || GREY; r = x[1] || 1.0; }
       else if (mode === "focus") { c = pc.near ? FAM[pc.f] : GREY; r = pc.near ? 1.3 : 0.7; }
-      else if (mode === "family") c = FAM[pc.f]; else if (mode === "depth") c = depthColour(pc.d); else c = hsl(pc.id);
+      else if (mode === "family") c = FAM[pc.f]; else if (mode === "depth") c = depthColour(pc.d); else c = own[pc.id] || hsl(pc.id);
       return [c, r];
     }
     function lines(mode) {
       var out = [], j = cur >= 0 ? D.joins[cur] : null;
       D.pieces.forEach(function (pc) {
         if (j && (pc.id === j.a || pc.id === j.b)) return;
-        if (st.hideLabelled && labels[pc.id]) return;
-        var cr = paint(pc, mode);
-        out.push({ p: pc.q, c: cr[0], r: cr[1], o: pc.d });
+        if (hidden(pc)) return;
+        var cr = paint(pc, mode), c = cr[0];
+        out.push({ p: pc.q, c: c, r: cr[1], o: pc.d });
       });
       return out;
     }
@@ -310,7 +381,7 @@
       var col = bodies.geometry.attributes.color.array, j = cur >= 0 ? D.joins[cur] : null, k, c;
       var per = D.pieces.map(function (pc) {
         if (j && pc.id === j.a) return PINK; if (j && pc.id === j.b) return GREEN;
-        if (st.hideLabelled && labels[pc.id]) return [0.13, 0.13, 0.14];
+        if (hidden(pc)) return [0.13, 0.13, 0.14];
         return paint(pc, st.colour)[0];
       });
       for (k = 0; k < bodyLab.length; k++) { c = per[bodyLab[k]] || GREY; col[3 * k] = c[0]; col[3 * k + 1] = c[1]; col[3 * k + 2] = c[2]; }
@@ -323,29 +394,49 @@
         .then(function (m) {
           meta = m; var bin = atob(m.b64), n = bin.length, bytes = new Uint8Array(n), i; m.b64 = null;
           for (i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
-          return bytes.buffer;
+          if (meta.enc !== "delta-deflate-1") return bytes.buffer;
+          if (typeof DecompressionStream === "undefined") throw new Error("inflate");      // needs a browser from 2023 or later
+          return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
         })
         .then(function (buf) {
-          var nv = meta.nv, q = new Uint16Array(buf, 0, nv * 3), o = meta.origin, s = meta.scale, k;
+          var nv = meta.nv, q = new Uint16Array(buf, 0, nv * 3), o = meta.origin, s = meta.scale, packed = meta.enc === "delta-deflate-1", k;
           bodyLab = new Uint16Array(buf, nv * 6, nv);
-          var pos = new Float32Array(nv * 3), off = new Float32Array(nv);
-          for (k = 0; k < nv; k++) {
-            pos[3 * k] = o[0] + q[3 * k] * s; pos[3 * k + 1] = o[1] + q[3 * k + 1] * s; pos[3 * k + 2] = -(o[2] + q[3 * k + 2] * s);
-            off[k] = D.pieces[bodyLab[k]] ? D.pieces[bodyLab[k]].d : 0;
+          var pos = new Float32Array(nv * 3), off = new Float32Array(nv), idx = new Uint32Array(buf, nv * 8, meta.nf * 3);
+          if (packed) {             // every number is stored as its step from the one before: positions as all x, all y, all z; then the triangle list
+            var x = 0, y = 0, z = 0, run = 0, steps = new Int32Array(buf, nv * 8, meta.nf * 3);
+            for (k = 0; k < nv; k++) {
+              x = (x + q[k]) & 65535; y = (y + q[nv + k]) & 65535; z = (z + q[2 * nv + k]) & 65535;
+              pos[3 * k] = o[0] + x * s; pos[3 * k + 1] = o[1] + y * s; pos[3 * k + 2] = -(o[2] + z * s);
+            }
+            for (k = 0; k < steps.length; k++) { run += steps[k]; idx[k] = run; }
           }
+          else for (k = 0; k < nv; k++) { pos[3 * k] = o[0] + q[3 * k] * s; pos[3 * k + 1] = o[1] + q[3 * k + 1] * s; pos[3 * k + 2] = -(o[2] + q[3 * k + 2] * s); }
+          for (k = 0; k < nv; k++) off[k] = D.pieces[bodyLab[k]] ? D.pieces[bodyLab[k]].d : 0;
           var g = new T.BufferGeometry();
           g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("off", new T.BufferAttribute(off, 1));
           g.setAttribute("color", new T.BufferAttribute(new Float32Array(nv * 3), 3));
-          g.setIndex(new T.BufferAttribute(new Uint32Array(buf, nv * 8, meta.nf * 3), 1)); g.computeVertexNormals();
-          bodies = new T.Mesh(g, addPeel(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), u)); bodies.frustumCulled = false;
-          group.getObjectByName("fibres").add(bodies); bodyState = "ready"; bodyColours(); if (onState) onState(""); apply();
+          g.setIndex(new T.BufferAttribute(idx, 1));        // no vertex normals: the bodies are flat-shaded, so every voxel step of the scan shows
+          var bm = addPeel(new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true, shininess: 0, specular: 0x000000 }), u);
+          bodies = new T.Mesh(g, bm); bodies.frustumCulled = false;
+          group.getObjectByName("fibres").add(bodies); bodyState = "ready"; bodyColours(); others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); if (onState) onState(""); apply();
         }).catch(function () { bodyState = "none"; st.bodies = false; if (onState) onState("The fibre bodies could not be loaded."); if (onBodies) onBodies(false); });
+    }
+    /* A scan cut stays where it is while the peel lifts strands off it. Moving it with the strands stretched the picture
+       into long smears once the lifted layers spread far. The part of the cut whose strands have lifted is dimmed instead,
+       so the peel line shows on the scan. */
+    function dimPeeled(mat) {
+      mat.onBeforeCompile = function (sh) {
+        sh.uniforms.uThr = u.thr;
+        sh.vertexShader = "attribute float off;\nvarying float vOff;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvOff = off;");
+        sh.fragmentShader = "uniform float uThr;\nvarying float vOff;\n" + sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\nif (vOff > uThr) gl_FragColor.rgb *= 0.3;");
+      };
+      return mat;
     }
     function texPlane(geom, url) {
       var pa = geom.attributes.position, off = new Float32Array(pa.count), k;
       for (k = 0; k < pa.count; k++) off[k] = om(pa.getX(k), pa.getY(k), pa.getZ(k));
       geom.setAttribute("off", new T.BufferAttribute(off, 1));
-      var mat = addPeel(new T.MeshBasicMaterial({ color: 0x222224, side: T.DoubleSide }), u);
+      var mat = dimPeeled(new T.MeshBasicMaterial({ color: 0x222224, side: T.DoubleSide }));
       var m = new T.Mesh(geom, mat); m.frustumCulled = false; m.renderOrder = 2;
       loader.load(url, function (tex) {
         tex.flipY = false; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
@@ -378,8 +469,8 @@
     function drawDots() {
       if (dots) { group.remove(dots); dispose(dots); }
       dots = new T.Group();
-      var cols = { none: 0xffffff, right: 0x3ddc84, wrong: 0xff5a4f, jump: 0xff5a4f, notpap: 0x9a9aa2, unsure: 0xffc94d };
-      D.joins.forEach(function (j, i) {
+      var cols = { none: 0xffffff, right: 0x3ddc84, wrong: 0xff5a4f, jump: 0xff5a4f, notpap: 0x9a9aa2, unsure: 0xb48cff };
+      if (st.guide) D.joins.forEach(function (j, i) {
         if (i === cur) return;
         var c = V(j.c), g = new T.SphereGeometry(2.6, 10, 8); g.translate(c[0], c[1], c[2]);
         var o = new Float32Array(g.attributes.position.count); o.fill(om(c[0], c[1], c[2])); g.setAttribute("off", new T.BufferAttribute(o, 1));
@@ -390,11 +481,16 @@
     }
     function showJoin(i, fly) {
       if (!D) return;
-      cur = i; var j = D.joins[i];
+      want = i; cur = st.guide ? i : -1; var j = D.joins[i];
       if (curGroup) { group.getObjectByName("fibres").remove(curGroup); dispose(curGroup); }
-      if (sel) sel.visible = false;
+      if (sel) sel.visible = selHalo.visible = false;
       curGroup = new T.Group();
       var role = [], two = [], oa = 0, ob = 0, fib = group.getObjectByName("fibres");
+      if (cur < 0) {                // no join shown (Explore): every strand is an ordinary strand, no pair, no join line, no dots
+        D.pieces.forEach(function (pc) { pc.near = false; });
+        others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours();
+        fib.add(curGroup); drawDots(); apply(); return;
+      }
       D.pieces.forEach(function (pc) {
         if (pc.id === j.a) { role.push(pc.q); two.push({ p: pc.q, c: PINK, r: 2.4, o: pc.d }); oa = pc.d; }
         else if (pc.id === j.b) { role.push(pc.q); two.push({ p: pc.q, c: GREEN, r: 2.4, o: pc.d }); ob = pc.d; }
@@ -410,7 +506,7 @@
       others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours();
       var pa = V(j.pa), pb = V(j.pb), cc = V(j.c);
       two.push({ p: pa.concat(pb), c: [1, 1, 1], r: 0.8, oo: [oa, ob] });
-      var top = addPeel(new T.MeshLambertMaterial({ vertexColors: true, depthTest: false, transparent: true }), u);
+      var top = addPeel(new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }), u);      // unlit: the pair keeps its exact legend colours
       var tm = new T.Mesh(tubeGeometry(two), top); tm.frustumCulled = false; tm.renderOrder = 9; curGroup.add(tm);
       [[pa, oa, 0xff3cc8], [pb, ob, 0x78ff78]].forEach(function (e) {
         var g = new T.SphereGeometry(4.2, 18, 12); g.translate(e[0][0], e[0][1], e[0][2]);
@@ -422,13 +518,13 @@
         var m = texPlane(quad(cc, s[1], s[2], [-JH, JH], [-JH, JH], 16), base + "j" + nn + s[0] + ".jpg"); m.userData.scan = true; m.renderOrder = 3; curGroup.add(m);
       });
       fib.add(curGroup); drawDots(); apply();
-      if (fly) { vw.o.target.set(cc[0], cc[1] + lift(om(cc[0], cc[1], cc[2])), cc[2]); vw.o.dist = Math.min(vw.o.dist, 330); vw.draw(); }
+      if (fly) { vw.o.target.set(cc[0], cc[1] + lift(om(cc[0], cc[1], cc[2])), cc[2]); vw.o.dist = Math.min(vw.o.dist, JOIN_DIST); vw.draw(); }
     }
     vw.onTap = function (x, y) {
       if (!D || !st.col) return;
       var w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3(), best = null, bd = 12, k;
       D.pieces.forEach(function (pc) {
-        if (st.hideLabelled && labels[pc.id]) return;
+        if (hidden(pc)) return;
         var q = pc.q, l = lift(pc.d);
         for (k = 0; k < q.length; k += 3) {
           v.set(q[k] + M.x * l, q[k + 1] + M.y * l, q[k + 2] + M.z * l).project(vw.camera);
@@ -437,8 +533,11 @@
           if (d < bd) { bd = d; best = pc; }
         }
       });
-      sel.visible = !!best;
-      if (best) { sel.geometry.dispose(); sel.geometry = tubeGeometry([{ p: best.q, c: [1, 1, 1], r: 1.6, o: best.d }]); }
+      sel.visible = selHalo.visible = !!best;
+      if (best) {
+        sel.geometry.dispose(); sel.geometry = tubeGeometry([{ p: best.q, c: [1, 1, 1], r: 1.7, o: best.d }]);
+        selHalo.geometry.dispose(); selHalo.geometry = tubeGeometry([{ p: best.q, c: [1, 1, 1], r: 3.0, o: best.d }]);
+      }
       if (onPick) onPick(best); vw.draw();
     };
     function build(d) {
@@ -447,13 +546,17 @@
       omMin = 1e9; omMax = -1e9;
       d.pieces.forEach(function (pc) { var q = pc.p.slice(), k; for (k = 2; k < q.length; k += 3) q[k] = -q[k]; pc.q = q; omMin = Math.min(omMin, pc.d); omMax = Math.max(omMax, pc.d); });
       d.joins.forEach(function (j) { j.key = me.block + "_" + j.a + (j.ae ? "e" : "s") + "_" + j.b + (j.be ? "e" : "s"); });
+      own = spreadColours(d.pieces);
       group = new T.Group();
       planes.p0 = texPlane(quad([0, 0, 0], [1, 0, 0], [0, 1, 0], [-TH, TH], [lo, hi], 48), base + "p0.jpg");
       planes.p1 = texPlane(quad([0, 0, 0], [0, 0, -1], [0, 1, 0], [-TH, TH], [lo, hi], 48), base + "p1.jpg");
       group.add(planes.p0); group.add(planes.p1);
       var fib = new T.Group(); fib.name = "fibres"; group.add(fib);
       others = new T.Mesh(new T.BufferGeometry(), addPeel(new T.MeshLambertMaterial({ vertexColors: true }), u)); others.frustumCulled = false; fib.add(others);
-      sel = new T.Mesh(new T.BufferGeometry(), addPeel(new T.MeshBasicMaterial({ color: 0xffe84d, depthTest: false, transparent: true, opacity: 0.9 }), u));
+      // the selected strand: a neon cyan tube inside a dark halo. No colour code uses this cyan, and nothing else has a halo.
+      selHalo = new T.Mesh(new T.BufferGeometry(), addPeel(new T.MeshBasicMaterial({ color: 0x02060c, depthTest: false, transparent: true, opacity: 0.8 }), u));
+      selHalo.frustumCulled = false; selHalo.renderOrder = 9.5; selHalo.visible = false; fib.add(selHalo);
+      sel = new T.Mesh(new T.BufferGeometry(), addPeel(new T.MeshBasicMaterial({ color: SELECTED, depthTest: false, transparent: true }), u));
       sel.frustumCulled = false; sel.renderOrder = 10; sel.visible = false; fib.add(sel);
       var zone = new T.BoxGeometry(2 * A, hi - lo, 2 * A); zone.translate(0, (hi + lo) / 2, 0);
       group.add(new T.LineSegments(new T.EdgesGeometry(zone), new T.LineBasicMaterial({ color: 0xffe84d })));
@@ -470,14 +573,17 @@
       },
       select: function (i, fly) { showJoin(i, fly !== false); },
       setMarks: function (m) { marks = m; if (D && group) { drawDots(); vw.draw(); } },
-      setLabels: function (m) { labels = m; if (D && others) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); vw.draw(); } },
+      addColour: function (name, f) { modes[name] = f; },
+      setHide: function (f) { hideFn = f; },
+      refresh: function () { if (D && others) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); vw.draw(); } },
       onBodies: function (f) { onBodies = f; },
       lifted: function () { return D ? D.pieces.filter(function (pc) { return pc.d > u.thr.value; }) : []; },
-      clearPick: function () { if (sel) { sel.visible = false; vw.draw(); } },
+      clearPick: function () { if (sel) { sel.visible = selHalo.visible = false; vw.draw(); } },
       set: function (name, value) {
         st[name] = value;
         if (name === "gain") u.gain.value = value;                 // how far a lifted strand flies out per voxel of depth past the peel line
-        if ((name === "colour" || name === "hideLabelled") && others && D) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); }
+        if ((name === "colour" || name === "bodies") && others && D) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); }
+        if (name === "guide" && D && group) showJoin(want, false);
         apply();
       },
       view: function (name) {
@@ -489,75 +595,6 @@
         vw.draw();
       },
       zoom: function (f) { vw.zoom(f); }, onPick: function (f) { onPick = f; }, range: function () { return [omMin, omMax]; }, state: st, viewer: vw
-    };
-  };
-  /* Pencil layer: freehand notes for the person, never data. Strokes are kept as 3D points on the flat pane that faced the
-     camera through the view centre when they were drawn, so they stay on the spot when the view turns. They are painted on a
-     separate 2D canvas over the 3D one, as a flat dotted violet line with a dark edge: no strand is drawn dotted, and the layer
-     never touches the strands, the join answers or the turn labels. */
-  V3D.PENCIL = "#c9a2ff";
-  V3D.doodle = function (vw, cv, onChange) {
-    var ctx = cv.getContext("2d"), strokes = [], cur = null, lastXY = null, show = true, v = new T.Vector3(), fwd = new T.Vector3();
-    var MAXS = 400, MAXP = 1500;
-    function world(x, y) {
-      var c = vw.canvas, cam = vw.camera;
-      var d = new T.Vector3(x / c.clientWidth * 2 - 1, 1 - y / c.clientHeight * 2, 0.5).unproject(cam).sub(cam.position).normalize();
-      cam.getWorldDirection(fwd);
-      var t = vw.o.target.clone().sub(cam.position).dot(fwd) / Math.max(d.dot(fwd), 1e-6);
-      var p = cam.position.clone().addScaledVector(d, t), r = function (a) { return Math.round(a * 10) / 10; };
-      return [r(p.x), r(p.y), r(p.z)];
-    }
-    function path(s, w, h) {
-      var cam = vw.camera, open = false, n = s.p.length / 3, i;
-      for (i = 0; i < n; i++) {
-        v.set(s.p[3 * i], s.p[3 * i + 1], s.p[3 * i + 2]).project(cam);
-        if (v.z > 1 || v.z < -1) { open = false; continue; }
-        var x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
-        if (open) ctx.lineTo(x, y); else { ctx.moveTo(x, y); if (n === 1 || i === n - 1) ctx.lineTo(x + 0.01, y); open = true; }
-      }
-    }
-    function paint() {
-      var c = vw.canvas, w = c.clientWidth, h = c.clientHeight, pr = Math.min(window.devicePixelRatio || 1, 2), all, k;
-      if (!w || !h) return;
-      if (cv.width !== Math.round(w * pr) || cv.height !== Math.round(h * pr)) { cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); }
-      ctx.setTransform(pr, 0, 0, pr, 0, 0); ctx.clearRect(0, 0, w, h);
-      if (!show) return;
-      all = cur ? strokes.concat([cur]) : strokes; if (!all.length) return;
-      ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash([0.01, 7.5]);
-      ctx.beginPath(); for (k = 0; k < all.length; k++) path(all[k], w, h);
-      ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = 6.5; ctx.stroke();
-      ctx.strokeStyle = V3D.PENCIL; ctx.lineWidth = 3.6; ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    vw.after = paint;
-    vw.onDraw = function (what, at) {
-      if (what === "start") {
-        if (strokes.length >= MAXS) { cur = null; if (onChange) onChange("full"); return; }
-        cur = { p: world(at[0], at[1]) }; lastXY = at; show = true;
-      } else if (what === "move" && cur) {
-        if (Math.hypot(at[0] - lastXY[0], at[1] - lastXY[1]) < 2.5 || cur.p.length >= MAXP * 3) return;
-        Array.prototype.push.apply(cur.p, world(at[0], at[1])); lastXY = at;
-      } else if (what === "end" && cur) { strokes.push(cur); cur = null; if (onChange) onChange("drawn"); }
-      else if (what === "cancel") cur = null;
-      paint();
-    };
-    function clean(list) {
-      var out = [];
-      (Array.isArray(list) ? list : []).forEach(function (s) {
-        var p = s && s.p; if (!Array.isArray(p) || p.length < 3 || p.length % 3 || p.length > MAXP * 3) return;
-        for (var i = 0; i < p.length; i++) if (typeof p[i] !== "number" || !isFinite(p[i])) return;
-        if (out.length < MAXS) out.push({ p: p.slice() });
-      });
-      return out;
-    }
-    return {
-      on: function (b) { vw.pencil = !!b; vw.canvas.style.cursor = b ? "crosshair" : ""; if (!b) { cur = null; paint(); } },
-      undo: function () { if (!strokes.length) return false; strokes.pop(); paint(); if (onChange) onChange("undone"); return true; },
-      clear: function () { if (!strokes.length) return false; strokes = []; paint(); if (onChange) onChange("cleared"); return true; },
-      show: function (b) { show = !!b; paint(); },
-      get: function () { return strokes.map(function (s) { return { p: s.p.slice() }; }); },
-      set: function (list) { if (cur) return; strokes = clean(list); paint(); },
-      count: function () { return strokes.length; }, busy: function () { return !!cur; }
     };
   };
   V3D.addPeel = addPeel;
