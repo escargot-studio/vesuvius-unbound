@@ -172,26 +172,30 @@
     if (this.after) this.after();
   };
 
-  /* Tubes for a set of polylines, merged into one geometry with a colour per vertex. */
+  /* Tubes for a set of polylines, merged into one geometry with a colour per vertex. A line with `flat` (a unit vector, the sheet
+     normal) is drawn as a flat ribbon instead: `w` wide to each side within the sheet and `h` thick across it, like a fibre body. */
   function tubeGeometry(lines) {
-    var SEG = 5, nv = 0, ni = 0, i, j, k;
+    var SEG = 6, nv = 0, ni = 0, i, j, k;
     for (i = 0; i < lines.length; i++) { var n = lines[i].p.length / 3; nv += n * SEG; ni += (n - 1) * SEG * 6; }
     var pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), off = new Float32Array(nv);
     var idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), v = 0, q = 0;
     var t = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), ref = new T.Vector3();
     for (i = 0; i < lines.length; i++) {
-      var p = lines[i].p, c = lines[i].c, r = lines[i].r, m = p.length / 3, base = v, oo = lines[i].oo, o1 = lines[i].o || 0;
+      var p = lines[i].p, c = lines[i].c, r = lines[i].r, m = p.length / 3, base = v, oo = lines[i].oo, o1 = lines[i].o || 0, fl = lines[i].flat, rw = r, rh = r;
+      if (fl) { rw = lines[i].w || 3; rh = lines[i].h || 1; }
       for (j = 0; j < m; j++) {
         var j0 = Math.max(j - 1, 0), j1 = Math.min(j + 1, m - 1);
         t.set(p[j1 * 3] - p[j0 * 3], p[j1 * 3 + 1] - p[j0 * 3 + 1], p[j1 * 3 + 2] - p[j0 * 3 + 2]);
         if (t.lengthSq() < 1e-9) t.set(1, 0, 0); t.normalize();
         var ax = Math.abs(t.x), ay = Math.abs(t.y), az = Math.abs(t.z);
         if (ax <= ay && ax <= az) ref.set(1, 0, 0); else if (ay <= az) ref.set(0, 1, 0); else ref.set(0, 0, 1);
-        a.crossVectors(t, ref).normalize(); b.crossVectors(t, a);
+        if (fl) { b.set(fl[0], fl[1], fl[2]); a.crossVectors(t, b); if (a.lengthSq() < 1e-9) a.crossVectors(t, ref); a.normalize(); b.crossVectors(a, t).normalize(); }
+        else { a.crossVectors(t, ref).normalize(); b.crossVectors(t, a); }
         for (k = 0; k < SEG; k++) {
           var ang = k / SEG * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang);
           var nx = a.x * cs + b.x * sn, ny = a.y * cs + b.y * sn, nz = a.z * cs + b.z * sn;
-          pos[v * 3] = p[j * 3] + nx * r; pos[v * 3 + 1] = p[j * 3 + 1] + ny * r; pos[v * 3 + 2] = p[j * 3 + 2] + nz * r;
+          pos[v * 3] = p[j * 3] + (a.x * cs * rw + b.x * sn * rh); pos[v * 3 + 1] = p[j * 3 + 1] + (a.y * cs * rw + b.y * sn * rh); pos[v * 3 + 2] = p[j * 3 + 2] + (a.z * cs * rw + b.z * sn * rh);
+          if (fl) { nx = a.x * cs / rw + b.x * sn / rh; ny = a.y * cs / rw + b.y * sn / rh; nz = a.z * cs / rw + b.z * sn / rh; var nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl; }
           nor[v * 3] = nx; nor[v * 3 + 1] = ny; nor[v * 3 + 2] = nz;
           col[v * 3] = c[0]; col[v * 3 + 1] = c[1]; col[v * 3 + 2] = c[2]; off[v] = oo ? oo[j] : o1; v++;
         }
@@ -350,6 +354,15 @@
     var st = { col: true, p0: true, p1: true, local: true, colour: "focus", alpha: 1, peel: 0, bodies: false, gain: 4, guide: true };      // guide: show the join being audited and the dots of the other joins (off in Explore)
     var D = null, M = null, group = null, others = null, cur = -1, curGroup = null, dots = null, sel = null, selHalo = null, own = {}, want = 0, planes = {}, omMin = 0, omMax = 1;
     var loader = new T.TextureLoader(), onPick = null, base = "", marks = {}, modes = {}, hideFn = null, bodies = null, bodyLab = null, bodyState = "none", onBodies = null;
+    /* A module can change what the peel lifts by (peelBy: a function from a piece to its peel coordinate, or null for the
+       piece's own depth `d`). sheets.js gives every strand of one wrap the same coordinate, so a wrap lifts as one sheet. */
+    var peelFn = null, byId = {};
+    /* With the fibre bodies on, strands are drawn as flat ribbons lying in the sheet (half-width RIB_W, half-thickness RIB_H voxels).
+       Bodies are grown from the scan only inside the yellow box; outside it the ribbon gives the same flat look. A ribbon is a drawing
+       aid, not a measurement: its width is fixed, not read from the scan. */
+    var RIB_W = 3.5, RIB_H = 1.1;
+    function offOf(pc) { if (peelFn) { var v = peelFn(pc); if (v != null && isFinite(v)) return v; } return pc.d; }
+    function joinOff(j) { var a = byId[j.a], b = byId[j.b]; return peelFn && a && b ? (offOf(a) + offOf(b)) / 2 : null; }
     function V(p) { return [p[0], p[1], -p[2]]; }                    // local (t, n, z) -> view
     function om(x, y, z) { return x * M.x + y * M.y + z * M.z; }      // outward coordinate of a view-space point
     function lift(o) { return u.gain.value * Math.max(0, o - u.thr.value); }
@@ -367,15 +380,18 @@
       var out = [], j = cur >= 0 ? D.joins[cur] : null;
       D.pieces.forEach(function (pc) {
         if (j && (pc.id === j.a || pc.id === j.b)) return;
-        if (hidden(pc)) return;
+        if (hidden(pc) || realOn(pc)) return;
         var cr = paint(pc, mode), c = cr[0];
-        out.push({ p: pc.q, c: c, r: cr[1], o: pc.d });
+        var ln = { p: pc.q, c: c, r: cr[1], o: offOf(pc) };
+        if (st.bodies && bodyState === "ready") { ln.flat = [M.x, M.y, M.z]; ln.w = RIB_W; ln.h = RIB_H; }      // bodies on: every strand a flat ribbon in its sheet, so strands outside the grown part match the bodies
+        out.push(ln);
       });
       return out;
     }
     /* Fibre bodies: each strand grown outwards through bright papyrus voxels (tools/block_grow.py), one mesh with a piece
        index on every vertex. An estimate of the fibre's real shape; the fibre set itself stores centre-lines only. */
     function bodyColours() {
+      extraUpdate();
       if (!bodies) return;
       var col = bodies.geometry.attributes.color.array, j = cur >= 0 ? D.joins[cur] : null, k, c;
       var per = D.pieces.map(function (pc) {
@@ -440,6 +456,7 @@
         .then(function (buf) {
           var nv = meta.nv, q = new Uint16Array(buf, 0, nv * 3), o = meta.origin, s = meta.scale, packed = meta.enc === "delta-deflate-1", k;
           bodyLab = new Uint16Array(buf, nv * 6, nv);
+          fineHas = new Uint8Array(D.pieces.length); for (k = 0; k < nv; k++) fineHas[bodyLab[k]] = 1;
           var pos = new Float32Array(nv * 3), off = new Float32Array(nv), idx = new Uint32Array(buf, nv * 8, meta.nf * 3);
           if (packed) {             // every number is stored as its step from the one before: positions as all x, all y, all z; then the triangle list
             var x = 0, y = 0, z = 0, run = 0, steps = new Int32Array(buf, nv * 8, meta.nf * 3);
@@ -450,7 +467,7 @@
             for (k = 0; k < steps.length; k++) { run += steps[k]; idx[k] = run; }
           }
           else for (k = 0; k < nv; k++) { pos[3 * k] = o[0] + q[3 * k] * s; pos[3 * k + 1] = o[1] + q[3 * k + 1] * s; pos[3 * k + 2] = -(o[2] + q[3 * k + 2] * s); }
-          for (k = 0; k < nv; k++) off[k] = D.pieces[bodyLab[k]] ? D.pieces[bodyLab[k]].d : 0;
+          for (k = 0; k < nv; k++) off[k] = D.pieces[bodyLab[k]] ? offOf(D.pieces[bodyLab[k]]) : 0;
           var g = new T.BufferGeometry();
           g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("off", new T.BufferAttribute(off, 1));
           g.setAttribute("color", new T.BufferAttribute(new Float32Array(nv * 3), 3));
@@ -465,6 +482,70 @@
           bodies = new T.Mesh(g, bm); bodies.frustumCulled = false;
           group.getObjectByName("fibres").add(bodies); bodyState = "ready"; bodyColours(); others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); if (onState) onState(""); apply();
         }).catch(function () { bodyState = "none"; st.bodies = false; if (onState) onState("The fibre bodies could not be loaded."); if (onBodies) onBodies(false); });
+    }
+    /* Extra body files loaded on demand (sheets.js: coarse bodies grown from the scan for the whole block by tools/grow_wraps.py,
+       one file per wrap). Each file is one mesh in the bodies.json format. realFn(piece) says which pieces show their extra body;
+       such a piece gets no tube or ribbon, and inside the yellow box the fine body wins while "Fibre bodies" is on.
+       Files are kept in the browser's Cache Storage, so a file is downloaded once per device. */
+    var extras = {}, extraList = [], realFn = null, fineHas = null;
+    function realOn(pc) { return !!(realFn && pc.extra && realFn(pc) && !(st.bodies && bodies && fineHas && fineHas[pc.k])); }
+    function cachedFetch(url) {
+      var C = typeof caches !== "undefined" ? caches : null;
+      if (!C) return fetch(url);
+      return C.open("vc-bodies-1").then(function (c) {
+        return c.match(url).then(function (hit) {
+          if (hit) return hit;
+          return fetch(url).then(function (r) { if (r.ok) c.put(url, r.clone()).catch(function () { /* full or blocked */ }); return r; });
+        });
+      }).catch(function () { return fetch(url); });
+    }
+    function decodeMesh(m) {
+      var bin = atob(m.b64), n = bin.length, bytes = new Uint8Array(n), i; m.b64 = null;
+      for (i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+      if (typeof DecompressionStream === "undefined") return Promise.reject(new Error("inflate"));
+      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer().then(function (buf) {
+        var nv = m.nv, q = new Uint16Array(buf, 0, nv * 3), o = m.origin, s = m.scale, k, x = 0, y = 0, z = 0, run = 0;
+        var lab = new Uint16Array(buf, nv * 6, nv), steps = new Int32Array(buf, nv * 8, m.nf * 3), idx = new Uint32Array(m.nf * 3), pos = new Float32Array(nv * 3);
+        for (k = 0; k < nv; k++) {
+          x = (x + q[k]) & 65535; y = (y + q[nv + k]) & 65535; z = (z + q[2 * nv + k]) & 65535;
+          pos[3 * k] = o[0] + x * s; pos[3 * k + 1] = o[1] + y * s; pos[3 * k + 2] = -(o[2] + z * s);
+        }
+        for (k = 0; k < steps.length; k++) { run += steps[k]; idx[k] = run; }
+        return { pos: pos, idx: idx, lab: lab };
+      });
+    }
+    function loadExtra(url) {
+      if (extras[url]) return extras[url].ready;
+      var e = { url: url, mesh: null };
+      e.ready = cachedFetch(url).then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); }).then(decodeMesh).then(function (mm) {
+        var nv = mm.lab.length, g = new T.BufferGeometry(), k;
+        g.setAttribute("position", new T.BufferAttribute(mm.pos, 3)); g.setAttribute("off", new T.BufferAttribute(new Float32Array(nv), 1));
+        g.setAttribute("color", new T.BufferAttribute(new Float32Array(nv * 3), 3)); g.setIndex(new T.BufferAttribute(new Uint32Array(mm.idx.length), 1));
+        e.all = mm.idx; e.lab = mm.lab;
+        for (k = 0; k < nv; k++) if (D.pieces[mm.lab[k]]) D.pieces[mm.lab[k]].extra = true;
+        e.mesh = new T.Mesh(g, addPeel(new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true, shininess: 0, specular: 0x000000 }), u));
+        e.mesh.frustumCulled = false; group.getObjectByName("fibres").add(e.mesh); extraList.push(e);
+        others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); vw.draw();
+        return true;
+      });
+      e.ready.catch(function () { delete extras[url]; });
+      extras[url] = e; return e.ready;
+    }
+    function extraUpdate() {            // which triangles show, their colours and their peel coordinate
+      if (!extraList.length) return;
+      var j = cur >= 0 ? D.joins[cur] : null, n = D.pieces.length, show = new Uint8Array(n), col = new Array(n), off = new Float32Array(n), k;
+      for (k = 0; k < n; k++) {
+        var pc = D.pieces[k]; if (!pc.extra || hidden(pc) || !realOn(pc)) continue;
+        show[k] = 1; off[k] = offOf(pc);
+        col[k] = j && pc.id === j.a ? PINK : j && pc.id === j.b ? GREEN : paint(pc, st.colour)[0];
+      }
+      extraList.forEach(function (e) {
+        var g = e.mesh.geometry, L = e.lab, all = e.all, ix = g.index.array, c = g.attributes.color.array, o = g.attributes.off.array, t, q = 0, v;
+        for (t = 0; t < all.length; t += 3) if (show[L[all[t]]]) { ix[q++] = all[t]; ix[q++] = all[t + 1]; ix[q++] = all[t + 2]; }
+        g.setDrawRange(0, q); g.index.needsUpdate = true;
+        for (v = 0; v < L.length; v++) { var p = L[v]; if (!show[p]) continue; var cc = col[p]; c[3 * v] = cc[0]; c[3 * v + 1] = cc[1]; c[3 * v + 2] = cc[2]; o[v] = off[p]; }
+        g.attributes.color.needsUpdate = true; g.attributes.off.needsUpdate = true;
+      });
     }
     /* A scan cut stays where it is while the peel lifts strands off it. Moving it with the strands stretched the picture
        into long smears once the lifted layers spread far. The part of the cut whose strands have lifted is dimmed instead,
@@ -518,7 +599,7 @@
       if (st.guide) D.joins.forEach(function (j, i) {
         if (i === cur) return;
         var c = V(j.c), g = new T.SphereGeometry(2.6, 10, 8); g.translate(c[0], c[1], c[2]);
-        var o = new Float32Array(g.attributes.position.count); o.fill(om(c[0], c[1], c[2])); g.setAttribute("off", new T.BufferAttribute(o, 1));
+        var o = new Float32Array(g.attributes.position.count), jo = joinOff(j); o.fill(jo != null ? jo : om(c[0], c[1], c[2])); g.setAttribute("off", new T.BufferAttribute(o, 1));
         var mk = marks[j.key];
         var m = new T.Mesh(g, addPeel(new T.MeshBasicMaterial({ color: cols[mk ? mk.mark : "none"] || 0xffffff }), u)); m.frustumCulled = false; dots.add(m);
       });
@@ -537,8 +618,8 @@
         fib.add(curGroup); drawDots(); apply(); return;
       }
       D.pieces.forEach(function (pc) {
-        if (pc.id === j.a) { role.push(pc.q); two.push({ p: pc.q, c: PINK, r: 2.4, o: pc.d }); oa = pc.d; }
-        else if (pc.id === j.b) { role.push(pc.q); two.push({ p: pc.q, c: GREEN, r: 2.4, o: pc.d }); ob = pc.d; }
+        if (pc.id === j.a) { role.push(pc.q); oa = offOf(pc); two.push({ p: pc.q, c: PINK, r: 2.4, o: oa }); }
+        else if (pc.id === j.b) { role.push(pc.q); ob = offOf(pc); two.push({ p: pc.q, c: GREEN, r: 2.4, o: ob }); }
       });
       D.pieces.forEach(function (pc) {
         pc.near = false; if (pc.id === j.a || pc.id === j.b) return;
@@ -563,7 +644,7 @@
         var m = texPlane(quad(cc, s[1], s[2], [-JH, JH], [-JH, JH], 16), base + "j" + nn + s[0] + ".jpg"); m.userData.scan = true; m.renderOrder = 3; curGroup.add(m);
       });
       fib.add(curGroup); drawDots(); apply();
-      if (fly) { vw.o.target.set(cc[0], cc[1] + lift(om(cc[0], cc[1], cc[2])), cc[2]); vw.o.dist = Math.min(vw.o.dist, JOIN_DIST); vw.draw(); }
+      if (fly) { var jo = joinOff(j); vw.o.target.set(cc[0], cc[1] + lift(jo != null ? jo : om(cc[0], cc[1], cc[2])), cc[2]); vw.o.dist = Math.min(vw.o.dist, JOIN_DIST); vw.draw(); }
     }
     /* With the fibre bodies on, a tap picks the ribbon it lands on: a ray from the camera through the tap, tested against
        every triangle as it is drawn (lifted by the peel like the shader does); the nearest hit names the strand. Without a
@@ -575,7 +656,7 @@
       var O = ray.ray.origin, Dn = ray.ray.direction, ox = O.x, oy = O.y, oz = O.z, dx = Dn.x, dy = Dn.y, dz = Dn.z;
       var P = bodies.geometry.attributes.position.array, I = bodies.geometry.index.array, n = D.pieces.length, k, t, bestT = Infinity, bestP = -1;
       var L = new Float32Array(n), skip = new Uint8Array(n), mx = M.x, my = M.y, mz = M.z;
-      for (k = 0; k < n; k++) { L[k] = lift(D.pieces[k].d); skip[k] = hidden(D.pieces[k]) ? 1 : 0; }
+      for (k = 0; k < n; k++) { L[k] = lift(offOf(D.pieces[k])); skip[k] = hidden(D.pieces[k]) ? 1 : 0; }
       for (t = 0; t < I.length; t += 3) {
         var a = I[t], b = I[t + 1], c = I[t + 2], pa = bodyLab[a];
         if (pa >= n || skip[pa]) continue;
@@ -599,7 +680,7 @@
       var w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3(), best = bodyAt(x, y, w, h), bd = 12, k;
       if (!best) D.pieces.forEach(function (pc) {
         if (hidden(pc)) return;
-        var q = pc.q, l = lift(pc.d);
+        var q = pc.q, l = lift(offOf(pc));
         for (k = 0; k < q.length; k += 3) {
           v.set(q[k] + M.x * l, q[k + 1] + M.y * l, q[k + 2] + M.z * l).project(vw.camera);
           if (v.z < -1 || v.z > 1) continue;
@@ -609,8 +690,8 @@
       });
       sel.visible = selHalo.visible = !!best;
       if (best) {
-        sel.geometry.dispose(); sel.geometry = tubeGeometry([{ p: best.q, c: [1, 1, 1], r: 1.7, o: best.d }]);
-        selHalo.geometry.dispose(); selHalo.geometry = tubeGeometry([{ p: best.q, c: [1, 1, 1], r: 3.0, o: best.d }]);
+        sel.geometry.dispose(); sel.geometry = tubeGeometry([{ p: best.q, c: [1, 1, 1], r: 1.7, o: offOf(best) }]);
+        selHalo.geometry.dispose(); selHalo.geometry = tubeGeometry([{ p: best.q, c: [1, 1, 1], r: 3.0, o: offOf(best) }]);
       }
       if (onPick) onPick(best); vw.draw();
     };
@@ -618,7 +699,7 @@
       D = d; var me = d.meta, TH = me.half, A = me.audit_half, lo = -me.n_in, hi = me.n_out, m = V(me.sheet_normal);
       M = new T.Vector3(m[0], m[1], m[2]); u.dir.value.copy(M);
       omMin = 1e9; omMax = -1e9;
-      d.pieces.forEach(function (pc) { var q = pc.p.slice(), k; for (k = 2; k < q.length; k += 3) q[k] = -q[k]; pc.q = q; omMin = Math.min(omMin, pc.d); omMax = Math.max(omMax, pc.d); });
+      d.pieces.forEach(function (pc, kk) { var q = pc.p.slice(), k; for (k = 2; k < q.length; k += 3) q[k] = -q[k]; pc.q = q; pc.k = kk; byId[pc.id] = pc; omMin = Math.min(omMin, pc.d); omMax = Math.max(omMax, pc.d); });
       d.joins.forEach(function (j) { j.key = me.block + "_" + j.a + (j.ae ? "e" : "s") + "_" + j.b + (j.be ? "e" : "s"); });
       own = spreadColours(d.pieces);
       group = new T.Group();
@@ -649,9 +730,18 @@
       setMarks: function (m) { marks = m; if (D && group) { drawDots(); vw.draw(); } },
       addColour: function (name, f) { modes[name] = f; },
       setHide: function (f) { hideFn = f; },
+      loadBodyFile: function (url) { return D ? loadExtra(url) : Promise.reject(new Error("not loaded")); },      // extra bodies on demand (see loadExtra)
+      prefetch: function (url) { return cachedFetch(url).then(function () { return true; }, function () { return false; }); },
+      realBodies: function (f) { realFn = typeof f === "function" ? f : null; if (D && others) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); vw.draw(); } },
+      peelBy: function (f) {        // lift by another coordinate (null: back to depth); rebuilds what carries a peel coordinate
+        peelFn = typeof f === "function" ? f : null;
+        if (!D || !group) return;
+        if (bodies) { var off = bodies.geometry.attributes.off, k; for (k = 0; k < bodyLab.length; k++) off.array[k] = D.pieces[bodyLab[k]] ? offOf(D.pieces[bodyLab[k]]) : 0; off.needsUpdate = true; }
+        showJoin(want, false);
+      },
       refresh: function () { if (D && others) { others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); bodyColours(); vw.draw(); } },
       onBodies: function (f) { onBodies = f; },
-      lifted: function () { return D ? D.pieces.filter(function (pc) { return pc.d > u.thr.value; }) : []; },
+      lifted: function () { return D ? D.pieces.filter(function (pc) { return offOf(pc) > u.thr.value; }) : []; },
       clearPick: function () { if (sel) { sel.visible = selHalo.visible = false; vw.draw(); } },
       set: function (name, value) {
         st[name] = value;

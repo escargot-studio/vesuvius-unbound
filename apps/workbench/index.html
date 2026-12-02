@@ -378,6 +378,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
   .ctl label.spread input[type=range]{width:190px}
   .ctl label.spread select{max-width:200px}
   .ctl .tools[data-ship=private]::after{margin-left:0}
+  #b3showrow{position:relative}#b3showrow[data-ship=private]::after{position:absolute;top:16px;right:0;margin:0}      /* the whole Show box is private: its tag sits top right, like a card's */
   .insp .more>summary{padding:0 96px 0 0}
   .insp .more[open]>summary{border-bottom:0;margin-bottom:8px}
   .insp .card .tools{gap:8px}
@@ -522,7 +523,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
   ib.addEventListener("click", function (e) { e.stopPropagation(); setInfo(info.hidden); });
   var jb = $("bk-jinfobtn"), ji = $("bk-jinfo");      // the join's details (direction, gap, depth, strand ids) open on request
   jb.addEventListener("click", function () { ji.hidden = !ji.hidden; jb.setAttribute("aria-expanded", String(!ji.hidden)); });
-  $("bk-infoclose").addEventListener("click", function () { setInfo(false); ib.focus(); });
+  $("bk-infoclose").addEventListener("click", function () { setInfo(false); ib.focus({ preventScroll: true }); });
   var mq = window.matchMedia("(min-width:1000px) and (min-height:560px)");
   document.addEventListener("click", function (e) { if (mq.matches && !info.hidden && !info.contains(e.target)) setInfo(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (!info.hidden) setInfo(false); if (!hint.hidden) setHint(false, true); } });
@@ -565,6 +566,8 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="v3d.js"></script>
 <script src="nav.js"></script>
+<script src="sheets.js" data-ship="public"></script>
+<script src="scan3d.js" data-ship="public"></script>
 <script src="block.js"></script>
 <script>
 (function () {

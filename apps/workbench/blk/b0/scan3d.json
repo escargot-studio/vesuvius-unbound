@@ -1,0 +1,31 @@
+{
+ "format": "scan3d/1",
+ "block": "b0",
+ "scan": "PHerc1545 volume 20250821151648 (9.362 um, masked)",
+ "size": [
+  215,
+  261,
+  215
+ ],
+ "cols": 16,
+ "layout": "slice k (z) at row k // cols, column k % cols; inside a slice t runs across, n runs down",
+ "t": [
+  -107.0,
+  107.0
+ ],
+ "n": [
+  -190.0,
+  70.0
+ ],
+ "z": [
+  -107.0,
+  107.0
+ ],
+ "step": 1.0,
+ "levels": [
+  23.0,
+  195.0
+ ],
+ "jpeg_quality": 90,
+ "credit": "Scan: Vesuvius Challenge open data (PHerc. 1545), CC BY-NC 4.0"
+}

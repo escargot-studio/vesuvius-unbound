@@ -26,6 +26,14 @@ Nobody has yet joined these strands into long fibres, or said which turn of the 
 
 Flip the switch on the right and the block peels open from the outer edge inwards, one layer at a time, so you can see the sheets underneath. The Peel and Spread sliders take over from there.
 
+### Peel by sheet
+
+Inside the Peel box, "Peel outer layers" lifts whole wraps of the roll, the outermost first, instead of lifting by depth. Each strand's wrap comes from an automatic sheet labelling of our own. It is unchecked, and about 6 in 10 strands are marked disputed, meaning the labelling was not sure of their wrap (the (i) button gives the counts). The layers you peel show their **real bodies**: coarse bodies grown from the scan for every strand in the block, loaded only when you ask and kept in your browser's cache. Tap a strand to load its real body and its neighbours'.
+
+## Scan textures
+
+The **Scan textures** tab shows the raw scan of the yellow box as a solid you can cut and sweep, the way the official renders sweep a cut through a scroll. The cut face shows the scan at full detail (one pixel per 9.4 µm voxel), and a flat view shows the cut as a plain picture. Look for the textures seen in the scrolls that have been read: fibres, voids, mineral specks, cracks, crackle.
+
 ## Mock audit mode
 
 ![Mock audit mode: one join, five answers](docs/audit.jpg)
@@ -51,9 +59,12 @@ Then open `http://localhost:8000`. The page loads three.js from a public CDN, so
 
 | Path | What it holds |
 | --- | --- |
-| `apps/workbench/` | The page (`index.html`, `v3d.js`, `block.js`, `nav.js`), the guide (`howto.html`), and the data of edge block 1 in `blk/b0/`: the strands (`block.json`), scan slices (`.jpg`) and fibre bodies (`bodies.json`). |
+| `apps/workbench/` | The page (`index.html`, `v3d.js`, `block.js`, `nav.js`), the guide (`howto.html`), and the data of edge block 1 in `blk/b0/`: the strands (`block.json`), scan slices (`.jpg`), fibre bodies (`bodies.json`), automatic sheet labels (`sheets.json`), real bodies per wrap (`wraps/`) and the scan of the yellow box (`scan3d.jpg`). |
 | `tools/prep_block.py` | Builds a block from the public fibre set and scan. |
 | `tools/block_grow.py` | Grows each strand into a fibre body through the bright papyrus around it. |
+| `tools/fetch_block_scan.py` | Downloads the scan around a whole block. |
+| `tools/grow_wraps.py` | Grows coarse real bodies for every strand, one file per wrap (`blk/b0/wraps/`). Reads the automatic sheet labels in `sheets.json`. |
+| `tools/prep_scan3d.py` | Cuts the scan of the yellow box for the Scan textures tab (`scan3d.jpg`, `scan3d.json`). |
 
 ## Rebuilding block 1
 
@@ -73,7 +84,7 @@ python3 tools/block_grow.py apps/workbench/blk/b0 ct_cache
 - **Data and pictures derived from the scan or the fibre set** (everything in `blk/` folders and `docs/`): CC BY-NC 4.0, the licence of their sources. Non-commercial use only, with credit to:
   - the scan: Vesuvius Challenge, PHerc. 1545, volume 20250821151648 (9.362 µm), CC BY-NC 4.0;
   - the fibres: AFV v2, Qual's fibre model, run by praveenperera (`praveenperera/afv-v2-fibers` on Hugging Face), CC BY-NC 4.0.
-- Fibre bodies here are our own estimates made from those sources. They are not ground truth.
+- Fibre bodies, real bodies and sheet labels here are our own estimates made from those sources. They are not ground truth.
 
 ## Related work
 
