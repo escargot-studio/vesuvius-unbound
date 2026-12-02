@@ -27,8 +27,7 @@
      be as far apart as the eye can tell (the look of the organisers' fibre renders, measured on their lit faces). They are handed
      out so that strands lying against or across each other get colours that are far apart. Kept out of the set: the pink and
      the green of the join being audited, and the neon cyan of the selected strand. */
-  var POOL = ["#724E06", "#0060A8", "#FC9666", "#008460", "#A21836", "#9CA8FC", "#A89C2A", "#723690", "#967266", "#2A8A9C", "#3C5A00", "#787896", "#8AA28A", "#065A5A", "#BA781E", "#00A2F6", "#A24218", "#7E7854", "#C0A88A", "#724E60",
-    "#5A902A", "#DE5A54", "#CC9C96", "#6678DE", "#484E72", "#4E664E", "#6C4836", "#9C0C60", "#5A5436", "#8A7200", "#D8A23C", "#C66636", "#A2A2C0", "#0C7824", "#426C7E", "#665AB4", "#965454", "#906C42", "#007ED8", "#C08A66"]
+  var POOL = ["#966624", "#3072C0", "#007E5A", "#E4968A", "#AEA87E", "#A2A2CC", "#A85454", "#008A9C", "#6C7824", "#5AA8F6", "#726696", "#D89654", "#729C7E", "#C06C48", "#A88A36", "#7884D8", "#4E8A42", "#A88466", "#906654", "#0090C6", "#369084", "#8A845A", "#969C42", "#667854", "#00A278", "#CCA28A", "#7E6C2A", "#90A8F6", "#B47E72", "#E48A60", "#12789C", "#8484AE", "#2A7878", "#606CB4", "#C6A854", "#4E8AD8", "#BA783C", "#C0A278", "#D26C60", "#7E9660"]
     .map(function (h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; });
   function lab(c) {               // sRGB (0-1) to CIE Lab, so "far apart" means far apart to the eye
     var l = c.map(function (v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -387,6 +386,46 @@
       for (k = 0; k < bodyLab.length; k++) { c = per[bodyLab[k]] || GREY; col[3 * k] = c[0]; col[3 * k + 1] = c[1]; col[3 * k + 2] = c[2]; }
       bodies.geometry.attributes.color.needsUpdate = true;
     }
+    /* Soft contact shadows, worked out once when the bodies load (so they cost nothing while drawing): for every corner of the
+       mesh, look outwards from the surface along five directions for up to 12 voxels; another strand found close by darkens
+       that corner. The shade never goes below SHADE_FLOOR of the colour, so a shadow is a darker tone, never black. */
+    var SHADE_FLOOR = 0.58, SHADE_REACH = 12, SHADE_CELL = 2;
+    function contactShade(pos, idx, lab) {
+      var nv = lab.length, nrm = new Float32Array(nv * 3), ao = new Float32Array(nv), k, t, vol = 0;
+      var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (k = 0; k < nv * 3; k++) { var a3 = k % 3; if (pos[k] < lo[a3]) lo[a3] = pos[k]; if (pos[k] > hi[a3]) hi[a3] = pos[k]; }
+      for (t = 0; t < idx.length; t += 3) {
+        var a = 3 * idx[t], b = 3 * idx[t + 1], c = 3 * idx[t + 2];
+        var ax = pos[a], ay = pos[a + 1], az = pos[a + 2], ux = pos[b] - ax, uy = pos[b + 1] - ay, uz = pos[b + 2] - az, wx = pos[c] - ax, wy = pos[c + 1] - ay, wz = pos[c + 2] - az;
+        var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+        vol += ax * nx + ay * ny + az * nz;
+        nrm[a] += nx; nrm[a + 1] += ny; nrm[a + 2] += nz; nrm[b] += nx; nrm[b + 1] += ny; nrm[b + 2] += nz; nrm[c] += nx; nrm[c + 1] += ny; nrm[c + 2] += nz;
+      }
+      var sign = vol >= 0 ? 1 : -1, C = SHADE_CELL, gx = Math.ceil((hi[0] - lo[0]) / C) + 1, gy = Math.ceil((hi[1] - lo[1]) / C) + 1, gz = Math.ceil((hi[2] - lo[2]) / C) + 1;
+      var grid = new Uint16Array(gx * gy * gz);
+      for (k = 0; k < nv; k++) grid[((pos[3 * k] - lo[0]) / C | 0) + gx * (((pos[3 * k + 1] - lo[1]) / C | 0) + gy * ((pos[3 * k + 2] - lo[2]) / C | 0))] = lab[k] + 1;
+      var steps = [2.5, 4, 5.5, 7, 8.5, 10, 12], T5 = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]];
+      for (k = 0; k < nv; k++) {
+        var x = pos[3 * k], y = pos[3 * k + 1], z = pos[3 * k + 2], n0 = nrm[3 * k] * sign, n1 = nrm[3 * k + 1] * sign, n2 = nrm[3 * k + 2] * sign, len = Math.hypot(n0, n1, n2);
+        if (!len) { ao[k] = 1; continue; }
+        n0 /= len; n1 /= len; n2 /= len;
+        var hx = Math.abs(n0) < 0.9 ? 1 : 0, hy = hx ? 0 : 1, t0 = n1 * 0 - n2 * hy, t1 = n2 * hx - n0 * 0, t2 = n0 * hy - n1 * hx, tl = Math.hypot(t0, t1, t2);   // two directions across the surface
+        t0 /= tl; t1 /= tl; t2 /= tl;
+        var b0 = n1 * t2 - n2 * t1, b1 = n2 * t0 - n0 * t2, b2 = n0 * t1 - n1 * t0, me = lab[k] + 1, occ = 0, d, i;
+        for (d = 0; d < 5; d++) {
+          var p = T5[d][0], q = T5[d][1], dx = n0 + p * t0 + q * b0, dy = n1 + p * t1 + q * b1, dz = n2 + p * t2 + q * b2, dl = Math.hypot(dx, dy, dz);
+          dx /= dl; dy /= dl; dz /= dl;
+          for (i = 0; i < steps.length; i++) {
+            var s = steps[i], cx = (x + dx * s - lo[0]) / C | 0, cy = (y + dy * s - lo[1]) / C | 0, cz = (z + dz * s - lo[2]) / C | 0;
+            if (cx < 0 || cy < 0 || cz < 0 || cx >= gx || cy >= gy || cz >= gz) break;
+            var hit = grid[cx + gx * (cy + gy * cz)];
+            if (hit && hit !== me) { occ += 1 - (s - 2.5) / SHADE_REACH; break; }
+          }
+        }
+        ao[k] = 1 - (1 - SHADE_FLOOR) * Math.min(1, occ / 2.4);
+      }
+      return ao;
+    }
     function loadBodies() {
       if (bodyState !== "none") return; bodyState = "loading"; if (onState) onState("Loading the fibre bodies…");
       var meta;
@@ -416,7 +455,13 @@
           g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("off", new T.BufferAttribute(off, 1));
           g.setAttribute("color", new T.BufferAttribute(new Float32Array(nv * 3), 3));
           g.setIndex(new T.BufferAttribute(idx, 1));        // no vertex normals: the bodies are flat-shaded, so every voxel step of the scan shows
-          var bm = addPeel(new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true, shininess: 0, specular: 0x000000 }), u);
+          g.setAttribute("ao", new T.BufferAttribute(contactShade(pos, idx, bodyLab), 1));
+          var bm = addPeel(new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true, shininess: 0, specular: 0x000000 }), u), peelShader = bm.onBeforeCompile;
+          bm.onBeforeCompile = function (sh) {      // the contact shade multiplies the colour; it fades out on a strand as the peel lifts it away from its neighbours
+            peelShader(sh);
+            sh.vertexShader = "attribute float ao;\nvarying float vAo;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvAo = mix(ao, 1.0, clamp(uGain * max(0.0, off - uThr) / 30.0, 0.0, 1.0));");
+            sh.fragmentShader = "varying float vAo;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vAo;");
+          };
           bodies = new T.Mesh(g, bm); bodies.frustumCulled = false;
           group.getObjectByName("fibres").add(bodies); bodyState = "ready"; bodyColours(); others.geometry.dispose(); others.geometry = tubeGeometry(lines(st.colour)); if (onState) onState(""); apply();
         }).catch(function () { bodyState = "none"; st.bodies = false; if (onState) onState("The fibre bodies could not be loaded."); if (onBodies) onBodies(false); });
@@ -520,10 +565,39 @@
       fib.add(curGroup); drawDots(); apply();
       if (fly) { vw.o.target.set(cc[0], cc[1] + lift(om(cc[0], cc[1], cc[2])), cc[2]); vw.o.dist = Math.min(vw.o.dist, JOIN_DIST); vw.draw(); }
     }
+    /* With the fibre bodies on, a tap picks the ribbon it lands on: a ray from the camera through the tap, tested against
+       every triangle as it is drawn (lifted by the peel like the shader does); the nearest hit names the strand. Without a
+       hit (or with bodies off) the tap falls back to the nearest centre-line within 12 pixels. */
+    function bodyAt(x, y, w, h) {
+      if (!bodies || !bodies.visible || bodyState !== "ready") return null;
+      var ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(x / w * 2 - 1, 1 - y / h * 2), vw.camera);
+      bodies.updateMatrixWorld(); ray.ray.applyMatrix4(new T.Matrix4().copy(bodies.matrixWorld).invert());
+      var O = ray.ray.origin, Dn = ray.ray.direction, ox = O.x, oy = O.y, oz = O.z, dx = Dn.x, dy = Dn.y, dz = Dn.z;
+      var P = bodies.geometry.attributes.position.array, I = bodies.geometry.index.array, n = D.pieces.length, k, t, bestT = Infinity, bestP = -1;
+      var L = new Float32Array(n), skip = new Uint8Array(n), mx = M.x, my = M.y, mz = M.z;
+      for (k = 0; k < n; k++) { L[k] = lift(D.pieces[k].d); skip[k] = hidden(D.pieces[k]) ? 1 : 0; }
+      for (t = 0; t < I.length; t += 3) {
+        var a = I[t], b = I[t + 1], c = I[t + 2], pa = bodyLab[a];
+        if (pa >= n || skip[pa]) continue;
+        var la = L[pa], lb = L[bodyLab[b]] || 0, lc = L[bodyLab[c]] || 0;
+        var ax = P[3 * a] + mx * la, ay = P[3 * a + 1] + my * la, az = P[3 * a + 2] + mz * la;
+        var e1x = P[3 * b] + mx * lb - ax, e1y = P[3 * b + 1] + my * lb - ay, e1z = P[3 * b + 2] + mz * lb - az;
+        var e2x = P[3 * c] + mx * lc - ax, e2y = P[3 * c + 1] + my * lc - ay, e2z = P[3 * c + 2] + mz * lc - az;
+        var px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz;
+        if (det > -1e-9 && det < 1e-9) continue;
+        var inv = 1 / det, sx = ox - ax, sy = oy - ay, sz = oz - az, uu = (sx * px + sy * py + sz * pz) * inv;
+        if (uu < 0 || uu > 1) continue;
+        var qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, vv = (dx * qx + dy * qy + dz * qz) * inv;
+        if (vv < 0 || uu + vv > 1) continue;
+        var tt = (e2x * qx + e2y * qy + e2z * qz) * inv;
+        if (tt > 0 && tt < bestT) { bestT = tt; bestP = pa; }
+      }
+      return bestP >= 0 ? D.pieces[bestP] : null;
+    }
     vw.onTap = function (x, y) {
       if (!D || !st.col) return;
-      var w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3(), best = null, bd = 12, k;
-      D.pieces.forEach(function (pc) {
+      var w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3(), best = bodyAt(x, y, w, h), bd = 12, k;
+      if (!best) D.pieces.forEach(function (pc) {
         if (hidden(pc)) return;
         var q = pc.q, l = lift(pc.d);
         for (k = 0; k < q.length; k += 3) {
