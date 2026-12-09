@@ -326,7 +326,11 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
 .c3hint{position:absolute;right:62px;top:14px;max-width:min(360px,calc(100% - 76px));margin:0;padding:10px 14px;border-radius:12px;font-size:12px;line-height:1.5;color:#CBD5E1;z-index:2}
 .c3hint[hidden]{display:none}
 .view .c3hint span{color:inherit}
-@container (max-width:700px){.c3mode{top:60px}.c3hint{top:104px;right:14px}}
+.c3hint{padding-right:40px;cursor:pointer}
+.c3hint .c3hintx{position:absolute;right:4px;top:4px;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#E2E8F0;font-size:1rem;line-height:1;cursor:pointer}
+.c3hint .c3hintx:hover{background:#1E293B;color:#fff}
+.c3hint .c3hintx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@container (max-width:700px){.c3mode{top:60px}.c3hint{top:112px;right:58px;max-width:calc(100% - 72px)}}
 /* the right panel */
 .insp .more textarea{min-height:110px}
 .vnav{font-size:14px!important}
@@ -451,7 +455,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
             <button type="button" id="b3help" aria-expanded="false" aria-controls="b3hint" aria-label="How to move around" title="How to move around">?</button>
           </div>
           <button type="button" class="c3mode" id="b3minority" hidden aria-label="Minority Report mode is on. Press to put the layers back and bring the scan back.">Minority Report mode: ON <span aria-hidden="true">✕</span></button>
-          <figcaption class="c3hint" id="b3hint" hidden><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to select it.<span class="audit-only"> The yellow box is the part being audited; the dots are the other joins.</span></span></figcaption>
+          <figcaption class="c3hint" id="b3hint" hidden><button type="button" class="c3hintx" id="b3hintx" aria-label="Close this tip" title="Close">✕</button><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to select it.<span class="audit-only"> The yellow box is the part being audited; the dots are the other joins.</span></span></figcaption>
           <div class="c3foot">
             <p class="c3msg" id="bk-msg" role="status"></p>
             <div class="legend" aria-label="Colour key">
@@ -532,6 +536,8 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
   function setHint(o, remember) { hint.hidden = !o; hb.setAttribute("aria-expanded", String(o)); if (remember) { try { localStorage.setItem("vc-hint-seen", "1"); } catch (e) { /* blocked */ } } }
   setHint(!seen, false);                         // shown on a first visit, then only when asked for
   hb.addEventListener("click", function () { setHint(hint.hidden, true); });
+  hint.addEventListener("click", function () { setHint(false, true); });          // tap the tip (or its ✕) to close it; it never covers the ? button
+  $("b3").addEventListener("pointerdown", function () { if (!hint.hidden) setHint(false, true); }, { passive: true });   // touching the view closes it too
   $("b3reset").addEventListener("click", function () { var b = document.querySelector('#bk-insp .seg button[data-v="home"]'); if (b) b.click(); });
   var cams = document.querySelectorAll("#bk-insp .seg.cam button");      // the last camera button pressed stays lit until the view is moved by hand
   function lit(b) { Array.prototype.forEach.call(cams, function (c) { c.setAttribute("aria-pressed", String(c === b)); }); }
