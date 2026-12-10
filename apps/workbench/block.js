@@ -12,6 +12,10 @@
      state(rec)       add fields to the "session/now" record of what is on screen.
      apply(s)         put the module into a saved view (BlockApp.apply).
      key(e)           a key was pressed on the block tab; return true when the module used it.
+     swap(d)          another block is now on show in the same page (blocks.js, Next / Previous block): d is its data,
+                      window.BlockSource names it. Forget everything of the block before and load this one's own files.
+                      The module's controls and settings stay as they are. A module with an init but no swap makes
+                      the step a page load, as before (BlockApp.swap returns false).
    pencil.js and turns.js are such modules. Take a module's file and its script tag away and the page runs without it. */
 (function () {
   "use strict";
@@ -30,7 +34,7 @@
      onRender(state): after each redraw, with { join, mark, marks, joins }. */
   function hook(name) { var h = window.BlockHooks; return h && typeof h[name] === "function" ? h[name] : null; }
   var mm = function (v) { return (v * UM / 1000).toFixed(2); };
-  var view = null, D = null, idx = 0, marks = {}, picked = null, db = null, ready = false, started = false, chain = {};
+  var view = null, D = null, idx = 0, marks = {}, picked = null, db = null, ready = false, started = false, chain = {}, swapIn = null;
   function plugins() { return Array.isArray(window.BlockPlugins) ? window.BlockPlugins : []; }
   function each(name) {           // call one plugin function on every plugin that has it; a broken plugin never stops the page
     var args = Array.prototype.slice.call(arguments, 1), out = [];
@@ -157,6 +161,9 @@
       b.appendChild(k); b.appendChild(l); b.appendChild(h); b.addEventListener("click", function () { setMark(m.k); }); box.appendChild(b);
     });
     view.onBodies(function (ok) { if (!ok) $("b3body").checked = false; });
+    /* Strands take the width of their body at every point ("cached ribbons", v3d.js) whenever the block has those numbers.
+       ?ribbons=0 shows the plain strands instead, for comparison. Audit mode keeps the plain strands (?ribbons=1 to try them there). */
+    (function () { var q = new URLSearchParams(location.search); if (q.get("ribbons") === "0" || (q.get("mode") === "audit" && q.get("ribbons") !== "1")) view.set("ribbons", false); })();      // the audit keeps its thin strands: real bodies are its tool
     [["b3col", "col"], ["b3p0", "p0"], ["b3p1", "p1"], ["b3local", "local"], ["b3body", "bodies"]].forEach(function (p) {
       $(p[0]).addEventListener("change", function () { view.set(p[1], $(p[0]).checked); render(false); });
     });
@@ -231,7 +238,16 @@
     ["pointerup", "wheel", "keyup"].forEach(function (ev) { $("b3").addEventListener(ev, touch, { passive: true }); });
     $("b3in").addEventListener("click", function () { view.zoom(0.75); touch(); });
     $("b3out").addEventListener("click", function () { view.zoom(1.33); touch(); });
-    Array.prototype.forEach.call(document.querySelectorAll(".seg button[data-v]"), function (b) { b.addEventListener("click", function () { view.view(b.dataset.v); touch(); }); });
+    /* Her ask, 2 Dec 22:38: with layers lifted far out, the box need not stay in the middle. "Fit" frames everything on
+       show, lifted layers too; the hand makes a plain drag slide the view (Shift-drag did so already). */
+    if ($("b3fit")) $("b3fit").addEventListener("click", function () { view.fit(); touch(); });
+    if ($("b3slide")) $("b3slide").addEventListener("click", function () { var on = $("b3slide").getAttribute("aria-pressed") !== "true"; $("b3slide").setAttribute("aria-pressed", String(on)); view.slide(on); });
+    /* Loupe: one rectangle, then the button lets go by itself (her ask, 2 Dec 22:42). */
+    if ($("b3loupe")) $("b3loupe").addEventListener("click", function () {
+      var b = $("b3loupe"), on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on));
+      view.loupe(on, function () { b.setAttribute("aria-pressed", "false"); touch(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("button[data-v]"), function (b) { b.addEventListener("click", function () { view.view(b.dataset.v); touch(); }); });
     view.onPick(function (pc) {
       picked = pc;
       $("bk-msg").textContent = !pc ? "" : "Selected (yellow): strand " + pc.id + (pc.f === "H" ? ", horizontal fibre" : ", vertical fibre") + each("describe", pc).join("") + ".";
@@ -258,8 +274,10 @@
       else if (e.key === "ArrowRight") { go(idx + 1); e.preventDefault(); }
       else if (e.key === "ArrowLeft") { go(idx - 1); e.preventDefault(); }
     });
-    view.load(DIR, function (d) {
+    function loaded(d, swapped) {
       D = d; if (d.meta && d.meta.voxel_um > 0) UM = d.meta.voxel_um;
+      if (swapped) each("swap", d);          // the modules drop the block before and take this one
+      if ($("b3close")) $("b3close").hidden = !view.big();      // "Close up" only where the cut is bigger than a close-up (the 10 mm boxes)
       if (hook("order")) hook("order")(d.joins);
       var me = d.meta, ids = {}; d.pieces.forEach(function (p) { ids[p.id] = 1; });
       var half = mm(2 * me.audit_half), nIds = Object.keys(ids).length;   // numbers only, so safe to set as HTML
@@ -269,10 +287,25 @@
       if ($("bk-pills")) $("bk-pills").innerHTML = '<span class="chip">' + nIds + " strands</span>";
       $("bk-of").textContent = "/ " + d.joins.length; $("bk-goto").max = d.joins.length;
       var at = parseInt(lsGet(AT) || "0", 10); idx = at >= 0 && at < d.joins.length ? at : 0;
-      view.select(idx, true); render(true); status("Loading saved answers…");
+      view.select(idx, true); render(true);
       if (hook("onShow")) hook("onShow")(d.joins[idx]);
+      if (swapped) return;
+      status("Loading saved answers…");
       if (window.JC) connect(); else document.addEventListener("jc-db", connect, { once: true });
-    });
+    }
+    view.load(DIR, function (d) { loaded(d, false); });
+    /* Another block in place of this one, with no page load (her ask, 4 Dec 02:47: "when I navigate from one block to
+       another, the viewport layout and icon should be the same and only the content will change"). blocks.js has set
+       window.BlockSource to the new block. The old block stays on screen until the new one has arrived; the panel, the
+       buttons, the camera and the settings are not touched here. */
+    swapIn = function () {
+      if (plugins().some(function (p) { return p && typeof p.init === "function" && typeof p.swap !== "function"; })) return false;
+      tourStop(); setNote();
+      SRC = window.BlockSource || {}; DIR = SRC.dir || "blk/b0/"; AT = LS + "-at" + (SRC.id && SRC.id !== "b0" ? "-" + SRC.id : ""); UM = 9.362;
+      picked = null; $("bk-msg").textContent = "";
+      view.load(DIR, function (d) { loaded(d, true); }, { swap: true });
+      return true;
+    };
   }
   function applyState(s) {        // put the app into a saved view (used to rebuild what someone was looking at)
     if (!D || !view || !s) return false;
@@ -290,5 +323,5 @@
     if (c && c.target) { o.theta = +c.theta; o.phi = +c.phi; o.dist = +c.dist; o.target.set(+c.target[0], +c.target[1], +c.target[2]); view.viewer.draw(); }
     return true;
   }
-  window.BlockApp = { start: start, apply: applyState };
+  window.BlockApp = { start: start, apply: applyState, swap: function () { return !!(swapIn && D && swapIn()); } };
 })();

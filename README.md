@@ -16,6 +16,8 @@ Built on community work: the AFV v2 fibres (Qual's model, praveenperera's fibre 
 
 ## What's new
 
+- **Scroll Overview with the bands** (10 Dec): the whole of PHerc. 1545 in 3D as height bands. Pick a band, and a band we have laid out shows the blocks we plan to cut it into; tap a block, or type its number, to read its size, ring and tags. Colour the blocks by papyrus, ring or tags.
+- **New view tools**: Fit, Slide and a Loupe on the 3D view, and the camera's quick views (Whole, Side on, Outside) beside them.
 - **54 blocks instead of one.** Step through them with the arrows by the block name in the header (`1 / 54`), or type a number. Block 1 is the first; the rest follow from the outer surface inwards. Your view settings come with you from block to block.
 - **HerculeX layers.** A whole-scroll sheet made by others is laid over the fibres in every block, and Minority Report mode now peels by its layers.
 - **Slice viewer on every block**, with the HerculeX layers drawn on the cut.
@@ -65,6 +67,10 @@ Press **Unroll** (or drag the slider) to watch it come off the roll. The sheet i
 
 One piece of about 19 x 10 mm has the real scan painted on, and the AFV v2 fibres that lie on it ride along as the sheet unrolls (yellow: horizontal fibres, blue: vertical). **Go to it** takes you there. You can also step along the sheet's 120 stretches, show only some of them, and cut it at a height to see the spiral from above. What is drawn is thinned for the browser (about one point every 1.2 x 1.8 mm).
 
+## Scroll Overview
+
+The **Scroll Overview** tab shows the whole scroll as faint outlines, one per height band. Pick a band in the list or tap its outline. The band at heights 5,700 to 6,700 (scan slices) is laid out by our fibre-flow method: rings that follow the papyrus layers, cut into pieces of about the same volume, with corner blocks where the sheet folds. Tap a block, or type its number, to light it up and read its size, ring and tags; **See inside** hides the rings outside it. **Earlier pilots** shows the older view with the 54 blocks at the tip and the first test slices. The address keeps your choice, for example `blocks.html?band=z5700-6700&block=68`.
+
 ## Mock audit mode
 
 ![Mock audit mode: one join, five answers](docs/audit.jpg)
@@ -90,7 +96,7 @@ Then open `http://localhost:8000`. The page loads three.js from a public CDN, an
 
 | Path | What it holds |
 | --- | --- |
-| `apps/workbench/` | The page (`index.html`, `v3d.js`, `block.js`, `nav.js`, plus one file per feature: `blocks.js` the block stepper, `sheets.js` the layer peel, `hxsheet.js` the HerculeX layers, `scan3d.js` the Slice viewer), the guide (`howto.html`), and the data of block 1 in `blk/b0/`: the strands (`block.json`), scan slices (`.jpg`), fibre bodies (`bodies.json`), real bodies (`wraps/`) and the scan of the yellow box (`scan3d.jpg`). The other 53 blocks are in the [Hugging Face dataset](https://huggingface.co/datasets/sannya1803/vesuvius-unbound-blocks). |
+| `apps/workbench/` | The page (`index.html`, `v3d.js`, `block.js`, `nav.js`, plus one file per feature: `blocks.js` the block stepper, `sheets.js` the layer peel, `hxsheet.js` the HerculeX layers, `scan3d.js` the Slice viewer, `blocks.html` with `scrollview.js` the Scroll Overview and its data in `scroll/`), the guide (`howto.html`), and the data of block 1 in `blk/b0/`: the strands (`block.json`), scan slices (`.jpg`), fibre bodies (`bodies.json`), real bodies (`wraps/`) and the scan of the yellow box (`scan3d.jpg`). The other 53 blocks are in the [Hugging Face dataset](https://huggingface.co/datasets/sannya1803/vesuvius-unbound-blocks). |
 | `apps/workbench/blk/hx-all.*` | The HerculeX sheet cut to each of the 54 blocks (packed, gzip in base64). |
 | `apps/workbench/herculex.html`, `herculex/` | The HerculeX whole sheet page and its data: the sheet thinned into 120 stretches, the scan-painted piece and the fibres on it. |
 | `tools/prep_block.py` | Builds a block from the public fibre set and scan. |

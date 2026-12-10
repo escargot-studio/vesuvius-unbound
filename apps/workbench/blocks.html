@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en" data-blocks-page data-public>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scroll Overview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* The "Scroll Overview" tab (was "Blocks"; renamed by her 2 Dec 12:27) of the PRIVATE workbench (her ask, 2 Dec 11:53): the map of every block cut from PHerc. 1545.
+   Same tokens as the workbench (index.html). Drawn by blocks.js; never copied to the public copy (tools/export_public.py). */
+:root{
+  --bg:#F8FAFC; --surface:#FFFFFF; --ink:#0F172A; --ink2:#334155; --muted:#64748B; --line:#E2E8F0; --soft:#F1F5F9;
+  --accent:#2563EB; --accent-soft:#EFF6FF; --on-accent:#ffffff; --pick:#C2410C; --audit-bg:#EEF4FF; --done:#16A34A; --cutting:#D97706; --test:#7C3AED;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --cell:22px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1120; --surface:#111827; --ink:#E2E8F0; --ink2:#CBD5E1; --muted:#94A3B8; --line:#243044; --soft:#1A2333;
+    --accent:#60A5FA; --accent-soft:#172554; --on-accent:#0B1120; --pick:#FDBA74; --audit-bg:#131D36; --done:#4ADE80; --cutting:#FBBF24; --test:#C4B5FD; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1120; --surface:#111827; --ink:#E2E8F0; --ink2:#CBD5E1; --muted:#94A3B8; --line:#243044; --soft:#1A2333;
+  --accent:#60A5FA; --accent-soft:#172554; --on-accent:#0B1120; --pick:#FDBA74; --audit-bg:#131D36; --done:#4ADE80; --cutting:#FBBF24; --test:#C4B5FD; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink2);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.appbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 16px;min-height:56px;background:var(--surface);border-bottom:1px solid var(--line)}
+.appbar h1{font-size:.95rem;font-weight:600;margin:0;color:var(--ink);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.logo{width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block}
+.h1chip{font:500 11px var(--mono);background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:2px 6px}
+.chip{font-size:12px;padding:4px 8px;border-radius:6px;background:var(--soft);color:var(--ink2);font-weight:500;white-space:nowrap}
+.now{margin-left:auto;font-size:13px;color:var(--muted)}
+.ibtn{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;background:none;color:var(--muted);font:italic 700 12px/1 Georgia,"Times New Roman",serif;cursor:pointer;padding:0}
+.ibtn:hover,.ibtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+.ibtn:focus-visible,.iclose:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page{max-width:900px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}
+.info{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 44px 14px 16px;margin-bottom:16px;font-size:.9rem;line-height:1.6}
+.info[hidden]{display:none}
+.info p{margin:0 0 8px}.info p:last-child{margin:0}
+.iclose{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:8px;border:0;background:none;color:var(--muted);font-size:1rem;cursor:pointer}
+.card{background:var(--audit-bg);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:12px}
+.head h2{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hsw{display:inline-flex;flex-wrap:wrap;gap:6px}.hsw[hidden]{display:none}
+.hsw button{font:500 12px var(--sans);padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);cursor:pointer}
+.hsw button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pick{min-height:3em;margin:0 0 12px;font-size:13px;color:var(--ink2)}
+.pick b{color:var(--ink)}
+.bmwrap{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start}
+.bmtop{grid-column:2;text-align:center;font:500 11px var(--mono);color:var(--muted)}
+.bmside{display:grid;gap:3px;font:500 11px var(--mono);color:var(--muted);text-align:right}
+.bmside span{line-height:var(--cell)}
+.bmgrid{display:grid;gap:3px}
+.bmgrid .c{display:block;border-radius:4px;background:var(--surface);opacity:.55}
+.bmgrid a.c{opacity:1;background:color-mix(in srgb,var(--accent) calc(var(--f)*100%),var(--surface))}
+.bmgrid a.c:hover,.bmgrid a.c:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+.bmgrid a.c.on{outline:2px solid var(--pick);outline-offset:1px}
+.bmgrid .c.far{opacity:1;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.svb-id select{font:500 12px var(--mono);padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%}
+.svb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px}
+.svb-id{font-size:13px;color:var(--ink2);display:inline-flex;align-items:center;gap:6px}.svb-id input{width:8.5em;font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.svb-card{min-height:3em;margin:10px 0 0;font-size:13px;line-height:1.55;color:var(--ink2)}.svb-card b{color:var(--ink)}
+.svb-card .open{display:inline-block;margin-top:6px;font:600 13px var(--sans);padding:6px 12px;border-radius:8px;background:var(--accent);color:var(--on-accent);text-decoration:none}
+.svkey .kk i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 5px 0 0;vertical-align:-1px}.svkey .kk{margin-right:12px}
+.key{font-size:12px;color:var(--muted);margin:12px 0 0}
+/* the public copy (export_public.py writes data-public): private-only bits hide, public-only bits show */
+[data-public] .priv-only{display:none!important}:root:not([data-public]) .pub-only{display:none!important}
+.big{margin-top:16px}.big[hidden]{display:none}
+.big h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--ink)}
+.bigl{display:flex;flex-wrap:wrap;gap:6px}
+.bigl a{font:500 12px var(--mono);padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);text-decoration:none}
+.bigl a:hover,.bigl a:focus-visible{border-color:var(--accent);color:var(--accent)}
+.bigl a.on{border-color:var(--pick);color:var(--pick)}
+.bmmsg{font-size:13px;color:var(--muted)}
+.card+.card{margin-top:16px}
+.sv{position:relative;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,var(--surface),var(--soft));min-height:300px}
+.sv canvas{display:block;width:100%;touch-action:none}
+.sv .bmmsg{padding:16px;margin:0}
+.svkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:12px;color:var(--muted)}.svkey[hidden]{display:none}
+.svkey .kk{display:inline-flex;align-items:center;gap:6px}
+.svkey .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.sw-done{background:var(--done)}.sw-cutting{background:var(--cutting)}.sw-test{background:var(--test)}.sw-blk{background:color-mix(in srgb,var(--accent) 60%,var(--surface));box-shadow:inset 0 0 0 1px var(--line)}
+@media (max-width:560px){.appbar{padding-left:46px}:root{--cell:18px}.now{margin-left:0;flex-basis:100%}}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <h1><i class="logo" aria-hidden="true"></i>Scroll Overview <span class="h1chip">PHerc. 1545</span></h1>
+  <span class="chip" id="bm-count"></span>
+  <button type="button" class="ibtn" id="bm-infobtn" aria-expanded="false" aria-controls="bm-info" aria-label="About this page" title="About this page">i</button>
+  <span class="now" id="bm-now"></span>
+</header>
+<main class="page">
+  <section class="info" id="bm-info" hidden aria-label="About this page">
+    <button type="button" class="iclose" id="bm-infoclose" aria-label="Close">&#x2715;</button>
+    <p>Each square is one block cut from the scroll's outer edge: 2 mm along the edge, 2 mm high and 0.51 mm deep. Across is along the edge, down is deeper into the scroll; the numbers on the left are millimetres in from the outer surface. Darker squares hold more traced strands. Block 1 is the first block, at the top.</p>
+    <p><b>Bands</b> (the default view): the whole scroll as faint outlines, one per height band. Pick a band in the Band list (it starts on the band you are working on) or tap its outline: it turns blue, the others fade. A band laid out by the fibre-flow method shows its blocks; tap one, or type its id, to light it up and fade the rest of the band. Colour the blocks by papyrus, ring or tags<span class="priv-only"> (as in the Cut plan) or what is cut so far; cut blocks open in 3D from the card</span>.<span class="pub-only"> The band is our cutting plan on paper: each block is a piece we cut out of the scan to check its layers one at a time.</span> The address keeps your choice (for example ?band=z5700-6700&amp;block=68). <b>Earlier pilots</b> shows the older view below.</p>
+    <p>The whole scroll in "Earlier pilots" is our own 3D shape of PHerc. 1545, built from the scan (a 1.2 mm skin for the whole scroll, 0.3 mm around our blocks). It stands upright, about 20 cm tall, with the scan's first slice on top. Our blocks sit right at that top end (so the map's "2 mm lower" row, past the end, shows just above them here), at the corner where the end meets the outer surface, drawn at their true place and size; a ring marks them from far away. A block is solid where it pokes out of the papyrus and faint where it is buried. The row 2 mm lower is mostly past the scroll's end, in the scan's own pictures too.</p>
+    <p>The curved pieces are the real "cake slices": each is 10 &times; 10 mm on the HerculeX sheet and 2 mm deep, cut to follow the sheet, drawn at its true place and bent round the scroll's centre at its own distance from it. A band is every piece at one height, from the core to the outside. Green pieces belong to a band that is fully cut, amber to a band still being cut, violet are the five test slices. "Cake pieces" flies to the bands; tap a piece to read its numbers.</p>
+    <p>Tap a square to open that block in 3D. Only the list of blocks loads here; a block's own files come down when you open it.</p>
+    <p>Strands: the public AFV V2 fibre set for PHerc. 1545 (praveenperera/afv-v2-fibers). Scan: Vesuvius Challenge volume 20250821151648, 9.362 &micro;m, CC BY-NC 4.0. The blocks are also on Hugging Face as sannya1803/vesuvius-unbound-blocks.</p>
+  </section>
+  <section class="card" aria-label="The whole scroll">
+    <div class="head"><h2>The whole scroll</h2><span class="hsw" id="sv-mode" role="group" aria-label="What to show"><button type="button" data-sv="bands" aria-pressed="true">Bands</button><button type="button" data-sv="pilots" aria-pressed="false">Earlier pilots</button></span></div>
+    <div id="svb-box">
+      <div class="svb-row">
+        <label class="svb-id">Band <select id="svb-sel" aria-label="Pick a band"></select></label>
+        <label class="svb-id">Block <input id="svb-id" type="text" list="svb-ids" inputmode="numeric" autocomplete="off" placeholder="type or pick" aria-label="Block id in the chosen band: type one or pick from the list"><datalist id="svb-ids"></datalist></label>
+        <span class="hsw" role="group" aria-label="View"><button type="button" id="svb-see" aria-pressed="false" title="Hide the rings outside the chosen block">See inside</button><button type="button" id="svb-band" aria-pressed="false">Band</button><button type="button" id="svb-whole" aria-pressed="false">Whole scroll</button></span>
+      </div>
+      <div class="svb-row"><span class="svb-id">Colour blocks by</span><span class="hsw" id="svb-col" role="group" aria-label="Colour blocks by"><button type="button" data-c="pap" aria-pressed="true">Papyrus</button><button type="button" data-c="ring" aria-pressed="false">Ring</button><button type="button" data-c="tag" aria-pressed="false">Tags</button><button type="button" data-c="cut" aria-pressed="false" class="priv-only">Cut so far</button></span></div>
+      <div class="sv" id="svb-view"><p class="bmmsg">Loading the scroll&hellip;</p></div>
+      <div class="svb-card" id="svb-card" aria-live="polite"></div>
+      <p class="svkey" id="svb-key"></p>
+    </div>
+    <div id="sv-pilots" hidden>
+      <div class="head"><span class="hsw" id="sv-sw" role="group" aria-label="View" hidden></span></div>
+      <p class="pick" id="sv-pick" aria-live="polite"></p>
+      <div class="sv" id="sv-view"><p class="bmmsg">Loading the scroll&hellip;</p></div>
+      <p class="svkey" id="sv-key" hidden></p>
+    </div>
+  </section>
+  <section class="card" aria-label="Map of the blocks">
+    <div class="head"><h2>Map of the blocks</h2><span class="hsw" id="bm-h" role="group" aria-label="Height" hidden></span></div>
+    <p class="pick" id="bm-pick" aria-live="polite"></p>
+    <div id="bm-map"><p class="bmmsg">Loading the list of blocks&hellip;</p></div>
+    <div class="big" id="bm-big" hidden><h3>Bigger blocks</h3><div class="bigl" id="bm-bigl"></div></div>
+  </section>
+</main>
+<script>
+(function () {
+  var b = document.getElementById("bm-infobtn"), p = document.getElementById("bm-info");
+  function set(o) { p.hidden = !o; b.setAttribute("aria-expanded", String(o)); }
+  b.addEventListener("click", function () { set(p.hidden); });
+  document.getElementById("bm-infoclose").addEventListener("click", function () { set(false); b.focus(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+})();
+</script>
+<script src="blocks.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="scrollview.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

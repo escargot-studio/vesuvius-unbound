@@ -44,7 +44,7 @@
     var wrap = el("div", { "class": "shbox", id: "bk-hx", "data-ship": "public" },
       '<div class="shinfo" id="hxinfo" role="dialog" aria-label="About HerculeX layers" hidden><button type="button" class="iclose" id="hxinfox" aria-label="Close">\u2715</button>' +
         '<p class="lede"><b>HerculeX layers</b> come from a whole-scroll sheet of PHerc. 1545 that brak made with adam\u2019s open tool HerculeX. It follows the papyrus as one long strip, wound round and round. Here it is cut to this block and drawn see-through over our fibres.</p>' +
-        '<p class="lede"><b>Colours</b> follow HerculeX\u2019s own layer numbering along the whole sheet, so the same colour is the same layer in every block. Grey is a piece the numbering is unsure of. This numbering is automatic and not yet checked by hand.<span data-ship="private"> The 10 mm test blocks have no numbers yet: there, colours only tell pieces apart.</span></p>' +
+        '<p class="lede"><b>Colours</b> follow HerculeX\u2019s own layer numbering along the whole sheet, so the same colour is the same layer in every block. Grey is a piece the numbering is unsure of. This numbering is automatic and not yet checked by hand.<span data-ship="private"> Each 10 mm test block is numbered on its own (they sit centimetres apart), so there the same colour is the same layer within that block only.</span></p>' +
         '<p class="lede">Each time the strip passes through the block is one HerculeX layer; layer 1 is the outermost. <span data-ship="private">With \u201cLayers from: HerculeX\u201d the peel</span><span class="pub-inline">The peel</span> lifts whole HerculeX layers, and each strand goes with the layer it lies on.</p>' +
         '<p class="lede"><b>The wrapper</b> is a thin smooth sleeve around the scroll, not papyrus. Where the HerculeX sheet follows it, it is drawn pale, is not counted as a layer and does not lift with the peel. \u201cHide the wrapper\u201d takes it, and the strands traced on it, out of the view.</p>' +
         '<p class="lede pub-only"><b>How sure:</b> it is an automatic sheet made by others. Its own notes say the order of the wraps is exact inside one height part, and only approximate where height parts join (off by part of a wrap or more). Where a strand sits between two layers, its layer here is a best guess.</p>' +
@@ -70,8 +70,8 @@
     if (loading) return loading;
     if (SRC.box) {        // a 10 mm box (blocks.js): its own HerculeX pack, the index kept in blk/big.json, the points in the asset store
       loading = (SRC.ready || Promise.resolve()).then(function () {
-        var ix = SRC.inl && SRC.inl["hx.json"], url = SRC.files && SRC.files["hx.b64.txt"];
-        return ix && url ? unpack(ix, url) : null;
+        var ix = SRC.inl && SRC.inl["hx.json"], url = SRC.files && SRC.files["hx.b64.txt"], txt = SRC.inl && SRC.inl["hx.b64.txt"];      // a curved slice keeps its small pack in the list
+        return ix && (url || txt) ? unpack(ix, url, txt) : null;
       });
       return loading;
     }
@@ -80,20 +80,29 @@
     });
     return loading;
   }
+  /* Unzip bytes. The stream and its reader are held until the bytes are out: Chrome may otherwise throw a stream that nothing
+     points at away mid-way (a garbage collection while a block is swapped in, with many meshes freed), and the promise
+     then never settles, so the HerculeX layers stayed "loading" after a swap (found 4 Dec). */
+  var HOLD = [];
+  function inflate(u) {
+    var r = new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))), k = [r]; HOLD.push(k);
+    var free = function () { var i = HOLD.indexOf(k); if (i >= 0) HOLD.splice(i, 1); };
+    return r.arrayBuffer().then(function (x) { free(); return x; }, function (e) { free(); throw e; });
+  }
   function gunzip(b64) {
     var b = atob(b64), u = new Uint8Array(b.length), i;
     for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-    return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    return inflate(u);
   }
-  function unpack(ix, url) {
+  function unpack(ix, url, txt) {
       var e = ix.blocks && ix.blocks[BID];
       if (!e) return null;
-      return fetch(url).then(function (r) { if (!r.ok) throw new Error("http"); return r.text(); }).then(function (t) {
+      return (txt ? Promise.resolve(txt) : fetch(url).then(function (r) { if (!r.ok) throw new Error("http"); return r.text(); })).then(function (t) {
         var b = atob(t.replace(/\s+/g, "")), u = new Uint8Array(b.length), i;
         for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-        return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+        return inflate(u);
       }).then(function (buf) {
-        var out = { scale: ix.scale, stretches: e.stretches, a: new Int16Array(buf, e.at * 10, e.n * 5), gl: null };
+        var out = { scale: ix.scale, stretches: e.stretches, a: new Int16Array(buf, e.at * 10, e.n * 5), gl: null, glWrap: e.gl_wrap == null ? null : e.gl_wrap, glOwn: !!e.gl_own, glPeel: !!e.gl_peel };
         if (!e.gl) return out;
         return gunzip(e.gl).then(function (g) { if (g.byteLength === e.n) out.gl = new Uint8Array(g); return out; }, function () { return out; });
       });
@@ -104,7 +113,7 @@
      the same layer the same colour in every block). code = layer + 2; 0 = no number or unsure (grey); layer 0 is the
      outermost layer met in block 1, found to be the wrapper sleeve, so it gets the wrapper's pale colour. */
   var UNSURE = [0.42, 0.44, 0.48];
-  function layerColour(code) { return !code ? UNSURE : code === 2 ? WRAPC : colour(code - 2 + 24); }
+  function layerColour(code, wrapLayer) { return !code ? UNSURE : wrapLayer != null && code === wrapLayer + 2 ? WRAPC : colour(code - 2 + 24); }
   function colour(k) { var c = COLS[k % COLS.length], f = 1 - 0.18 * (Math.floor(k / COLS.length) % 3); return [c[0] * f, c[1] * f, c[2] * f]; }
 
   /* One surface per stretch, from its grid: a square of four neighbouring points makes two triangles (three points one). */
@@ -115,7 +124,7 @@
       var cnt = s[2], key = {}, i, c = colour(k), lo = at, gl = e.gl;
       for (i = at; i < at + cnt; i++) {
         pos[i * 3] = a[i * 5] * sc; pos[i * 3 + 1] = a[i * 5 + 1] * sc; pos[i * 3 + 2] = -a[i * 5 + 2] * sc;     // view space: (t, n, -z), as the strands
-        wr[i] = onWrapper(s[1] + a[i * 5 + 4]) ? 1 : 0; var cc = wr[i] ? WRAPC : gl ? layerColour(gl[i]) : c;
+        wr[i] = onWrapper(s[1] + a[i * 5 + 4]) ? 1 : 0; var cc = wr[i] ? WRAPC : gl ? layerColour(gl[i], e.glWrap) : c;
         col[i * 3] = cc[0]; col[i * 3 + 1] = cc[1]; col[i * 3 + 2] = cc[2];
         key[a[i * 5 + 3] + "," + a[i * 5 + 4]] = i;
       }
@@ -212,6 +221,9 @@
     var rank = new Int32Array(nr); order.forEach(function (r, j) { rank[r] = j + 1; });
     ptLayer = new Int32Array(n); for (i = 0; i < n; i++) ptLayer[i] = wr[i] ? 0 : rank[runOf[col[i]]];
     nLayers = nr;
+    /* A curved slice (tools/slab_layers.py): its layers lie flat and each point carries a solved layer number (1 = outermost),
+       so the layers are those numbers, not the col runs. A point with no sure number (0) belongs to no layer. */
+    if (e.gl && e.glPeel) { nLayers = 0; for (i = 0; i < n; i++) { ptLayer[i] = e.gl[i] ? e.gl[i] - 2 : 0; if (ptLayer[i] > nLayers) nLayers = ptLayer[i]; } }
     var cell = 16, grid = {};
     for (i = 0; i < n; i++) {
       var g = Math.floor(a[i * 5] * sc / cell) + "," + Math.floor(a[i * 5 + 1] * sc / cell) + "," + Math.floor(a[i * 5 + 2] * sc / cell);
@@ -228,7 +240,7 @@
           for (q = 0; q < L.length; q++) { var t = L[q], ex = a[t * 5] * sc - x, ey = a[t * 5 + 1] * sc - y, ez = a[t * 5 + 2] * sc - z, d2 = ex * ex + ey * ey + ez * ez; if (d2 < bd) { bd = d2; bi = t; } }
         }
         tried++;
-        if (bi >= 0) { var l = ptLayer[bi]; if (!l) { onW++; continue; } votes[l] = (votes[l] || 0) + 1; if (votes[l] > bw) { bw = votes[l]; best = l; } }
+        if (bi >= 0) { var l = ptLayer[bi]; if (!l) { if (wr[bi]) onW++; continue; } votes[l] = (votes[l] || 0) + 1; if (votes[l] > bw) { bw = votes[l]; best = l; } }
       }
       if (onW >= 0.6 * tried) { if (!strandWrap[pc.id]) nWrapStrands++; strandWrap[pc.id] = 1; }
       else if (best) strandLayer[pc.id] = best;
@@ -276,22 +288,35 @@
   function fetchData() {
     if (entry || state === "loading" || state === "none") return;
     state = "loading"; if (st.on || st.hideWrap) msg("Loading the HerculeX sheet\u2026");
+    var me = SRC;          // the block this load is for: a block swapped in meanwhile drops it
     load().then(function (e) {
+      if (me !== SRC) return;
       if (!e) { state = "none"; failed = true; msg("The HerculeX sheet does not reach this block."); wrapNote(); ourLabels(); document.dispatchEvent(new Event("hx-layers")); return; }
       state = "done"; entry = e; msg("");
       if (api.data()) { computeLayers(); if (st.on) show(); api.render(); }
-    }, function () { state = "off"; loading = null; failed = true; msg("The HerculeX sheet could not be loaded. Turn it off and on to try again."); document.dispatchEvent(new Event("hx-layers")); });
+    }, function () { if (me !== SRC) return; state = "off"; loading = null; failed = true; msg("The HerculeX sheet could not be loaded. Turn it off and on to try again."); document.dispatchEvent(new Event("hx-layers")); });
   }
   /* No HerculeX sheet here: peel by our own labels instead (a carried-over or default choice of HerculeX falls back quietly). */
   function ourLabels() { var sel = $("bk-shsrc"); if (sel && sel.value === "hx") { sel.value = "ours"; sel.dispatchEvent(new Event("change")); } }
   /* Minority Report mode switched on by hand: HerculeX layers by default (her ask, 2 Dec 21:47), shown and used for the peel,
      where the sheet reaches this block; elsewhere our labels stay. A view rebuilt from a saved state keeps that state's choices. */
-  function mrDefault() {
+  function mrDefault(applied, fresh) {
     load().then(function (e) {
       if (!e) return;
-      if (!st.on) setOn(true);
+      var slab = SRC.entry && (SRC.entry.kind === "slab" || SRC.entry.kind === "flow");
+      if (applied && slab && !fresh) return;          // a curved slice keeps the saved state's choices
+      if (!st.on && !applied) setOn(true);
       var sel = $("bk-shsrc"); if (sel && sel.value !== "hx") { sel.value = "hx"; sel.dispatchEvent(new Event("change")); }
     }).catch(function () { /* no index: our labels stay */ });
+  }
+  /* Which triangles of the sheet are drawn: all, or all but the wrapper ("Hide the wrapper"), and, while one layer is in
+     focus (sheets.js, the layers button on the view) and the peel goes by HerculeX layers, only that layer's, so the
+     other layers' sheets do not cover it. */
+  function meshIndex() {
+    if (!mesh) return;
+    var SL = window.SheetLayers, f = ptLayer && SL && SL.focus && SL.source() === "hx" ? SL.focus() : 0, src = st.hideWrap ? mesh.userData.bare : mesh.userData.idx, k;
+    if (f) { var keep = []; for (k = 0; k < src.length; k += 3) if (ptLayer[src[k]] === f && ptLayer[src[k + 1]] === f && ptLayer[src[k + 2]] === f) keep.push(src[k], src[k + 1], src[k + 2]); src = keep; }
+    mesh.geometry.setIndex(src); if (vw) vw.draw();
   }
   function setOn(on) {
     st.on = on; $("hxon").checked = on;
@@ -310,7 +335,7 @@
   }
   function setHideWrap(h) {
     st.hideWrap = !!h; $("hxwrap").checked = st.hideWrap; geo = null;
-    if (mesh) mesh.geometry.setIndex(st.hideWrap ? mesh.userData.bare : mesh.userData.idx);
+    meshIndex();
     if (st.hideWrap && !entry) { failed = false; fetchData(); }
     wrapNote();
     if (strandWrap) { view.refresh(); document.dispatchEvent(new Event("hx-layers")); api.render(); if (vw) vw.draw(); }
@@ -318,7 +343,7 @@
   function show() {
     if (!entry || mesh || !api.data()) return;
     var ov = view.overlay(); if (!ov) return;
-    mesh = makeMesh(entry, ov); near = nearest(entry); offSig = "";
+    mesh = makeMesh(entry, ov); near = nearest(entry); offSig = ""; meshIndex();
     vw.scene.add(mesh); mesh.visible = st.on; updateLift(); vw.draw();
     var pts = entry.a.length / 5;
     facts("hxfacts", "In this block: " + entry.stretches.length + " stretch" + (entry.stretches.length === 1 ? "" : "es") + " of the HerculeX sheet (" + pts.toLocaleString() + " points, one every 16 voxels), " + nLayers + " layer" + (nLayers === 1 ? "" : "s") + (nWrapPts ? ", plus the wrapper." : "."));
@@ -329,10 +354,16 @@
     init: function (a) {
       api = a; view = a.view; vw = view.viewer; T = window.THREE; build();
       $("hxon").addEventListener("change", function () { setOn($("hxon").checked); });
+      document.addEventListener("layer-focus", meshIndex);
       $("hxwrap").addEventListener("change", function () { setHideWrap($("hxwrap").checked); });
       view.addHide(function (pc) { return st.hideWrap && !!strandWrap && !!strandWrap[pc.id]; });
       document.addEventListener("hx-layers-want", function () { failed = false; fetchData(); });      // sheets.js: "Layers from HerculeX"
-      document.addEventListener("mr-mode", function (e) { if (e.detail && e.detail.on && !e.detail.applied) mrDefault(); });
+      /* A 10 mm test block has no layer labels of ours, only HerculeX layers. So there a view rebuilt from a saved state takes
+         the HerculeX layers too: settings carried over from a curved slice or a small block, with "Layers from" on our labels,
+         left the test blocks peeling by depth, a cloud instead of layers (fix, 2 Dec 23:40). */
+      /* fresh (blocks.js): a block opened for the first time with the mode carried over from a block of another kind picks
+         its own layers, as by hand, but leaves "Show HerculeX layers" as carried. */
+      document.addEventListener("mr-mode", function (e) { var d = e.detail; if (d && d.on && (!d.applied || d.fresh || SRC.box)) mrDefault(!!d.applied, !!d.fresh); });
       $("hxalpha").addEventListener("input", function () {
         st.alpha = +$("hxalpha").value / 100;
         if (mesh) { mesh.material.opacity = st.alpha; mesh.material.depthWrite = st.alpha >= 1; mesh.material.needsUpdate = true; vw.draw(); }
@@ -342,6 +373,17 @@
       if (entry && !strandLayer && api.data()) computeLayers();
       if (entry && st.on && !mesh) show();
       updateLift();
+    },
+    /* Another block swapped in (blocks.js, no page load): this block's sheet leaves the view and the new block's is loaded
+       when it is wanted (shown, the wrapper hidden, or the peel going by HerculeX layers). The switches stay. */
+    swap: function () {
+      if (mesh) { vw.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
+      SRC = window.BlockSource || {}; BID = SRC.id || "b0";
+      mesh = null; near = null; offSig = ""; state = "off"; entry = null; loading = null; geo = null;
+      ptLayer = null; strandLayer = null; strandWrap = null; nLayers = 0; nWrapPts = 0; nWrapStrands = 0; failed = false;
+      msg(""); facts("hxfacts", ""); wrapNote();
+      var SL = window.SheetLayers;
+      if (st.on || st.hideWrap || (SL && SL.source() === "hx") || ($("b3mode") && $("b3mode").value === "shcheck")) fetchData();
     },
     state: function (rec) { rec.hx_sheet = st.on; rec.hx_wrapper_hidden = st.hideWrap; },
     apply: function (s) {
