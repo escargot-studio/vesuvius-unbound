@@ -44,6 +44,10 @@
     var h = human(pc.id); if (h) return h;
     var s = S && S[pc.id]; return s && s.wrap && !s.dispute ? s.wrap : 0;
   }
+  /* Review flags of a fibre-flow block (tools/flow_wrap_sections.py), in words. */
+  var WHY = { crosses: "sits on two HerculeX passes", disagree1: "HerculeX puts it one wrap section off", disagree2: "HerculeX puts it two or more wrap sections off",
+    split: "its pieces landed on different sheets", lonely: "few strands in its wrap section", unsure: "our labeller was unsure", "short": "very short", no_hx: "no HerculeX pass near it" };
+  function whyText(w) { return String(w).split(",").filter(Boolean).map(function (k) { return WHY[k] || k; }).join("; "); }
   function autoWrap(pc) { if (src === "hx" || onWrapper(pc)) return wrapOf(pc); var s = S && S[pc.id]; return s && s.wrap ? s.wrap : 0; }
   function maxWrap() {
     if (src === "hx") return Math.max(hx() ? window.HxLayers.count() : 1, 1);
@@ -57,9 +61,42 @@
     if (!w) return -1e9;
     return r[1] - (w - 0.5) / W * (r[1] - r[0]);
   }
-  function setPeelKey() { W = maxWrap(); view.peelBy(on ? peelKey : null); }
+  function setPeelKey() { W = maxWrap(); view.peelBy(on && (S || src === "hx") ? peelKey : null); }      // no layers to peel by (the test blocks): the peel goes by depth
+  /* Layer in focus (her ask, 2 Dec 22:42: "a way to select the layer and grey out the one that is not selected"). With the
+     layers button on the view switched on, tapping a strand keeps its layer in colour and greys every other strand, in any
+     colour mode. The layer is the one the peel uses (our labels or HerculeX, whichever "Layers from" says). */
+  /* Check inside one block (her ask, 2 Dec 23:33: "check inside the cut and flag disagreements"): our own label of a strand
+     against the HerculeX layer it lies on. The two counts start at different layers, so the commonest difference (ours
+     minus HerculeX, weighted by strand points) is the shift; a strand agrees when its difference equals the shift.
+     Colour mode "our labels vs HerculeX": green = same layer, amber = one apart, red = further, grey = no label from one. */
+  var CHK = { ok: [0.36, 0.72, 0.52], near: [0.93, 0.69, 0.25], far: [0.86, 0.33, 0.31] }, chk = null;
+  function check() {
+    if (chk) return chk;
+    var H = window.HxLayers; if (!S || !H || !H.ready() || !api.data()) return null;
+    var w = {}, tot = 0, best = 0, bw = -1, same = 0, near = 0;
+    api.data().pieces.forEach(function (pc) { var o = S[pc.id] && S[pc.id].wrap, h = H.of(pc.id), m = pc.p.length / 3; if (!o || !h) return; w[o - h] = (w[o - h] || 0) + m; tot += m; });
+    Object.keys(w).forEach(function (d) { if (w[d] > bw) { bw = w[d]; best = +d; } });
+    if (!tot) return null;
+    same = w[best] || 0; near = same + (w[best - 1] || 0) + (w[best + 1] || 0);
+    chk = { shift: best, same: same / tot, near: near / tot }; return chk;
+  }
+  function checkDiff(pc) { var c = check(), o = S && S[pc.id] && S[pc.id].wrap, h = c && window.HxLayers.of(pc.id); return c && o && h ? o - h - c.shift : null; }
+  var focusOn = false, focus = 0;
+  function focusNow() { return focusOn && !window.WrapBlind ? focus : 0; }
+  function focusShow() {
+    var b = $("bk-shfocus"); if (!b) return;
+    b.setAttribute("aria-pressed", String(focusOn));
+    b.title = !focusOn ? "Layer focus: tap a strand, the other layers go grey" : focus ? "Layer " + focus + " in focus. Tap another strand to change, or press to end." : "Tap a strand: its layer stays in colour, the others go grey";
+    view.refresh(); document.dispatchEvent(new Event("layer-focus"));
+  }
+  function setFocus(o) {
+    focusOn = !!o; focus = 0;
+    var p = focusOn && api.picked && api.picked(); if (p) focus = wrapOf(p);
+    if (focusOn && !focus && $("bk-msg")) $("bk-msg").textContent = "Tap a strand: its layer stays in colour, the others go grey.";
+    focusShow();
+  }
   /* For hxsheet.js: the peel coordinate of a whole layer, so the HerculeX sheet lifts with its layer. */
-  window.SheetLayers = { source: function () { return src; }, on: function () { return on && !window.WrapBlind; },
+  window.SheetLayers = { source: function () { return src; }, on: function () { return on && !window.WrapBlind; }, focus: focusNow,
     key: function (w) { if (!W || !view.range) return -1e9; var r = view.range(); return r[1] - (w - 0.5) / W * (r[1] - r[0]); } };
   function setSource(v) {
     src = v === "hx" || PUB ? "hx" : "ours"; $("bk-shsrc").value = src;
@@ -74,6 +111,7 @@
     if (ids) ids.parentNode.insertBefore(el("span", { "class": "chip", id: "bk-sheet", hidden: "", title: "Lasagna wave ripples counted straight across the gap. Automatic and unchecked." }), ids.nextSibling);
     var piece = $("b3mode") && $("b3mode").querySelector('option[value="piece"]');
     if (piece) piece.parentNode.insertBefore(el("option", { value: "sheet" }, PUB ? "by HerculeX layer" : "by sheet (automatic)"), piece.nextSibling);
+    if (piece && !PUB) piece.parentNode.insertBefore(el("option", { value: "shcheck" }, "our labels vs HerculeX"), piece.nextSibling.nextSibling);
     var st = el("style"); st.textContent =
       "#b3peelrow{position:relative}.shbox{position:relative;display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line)}.shbox[data-ship]::after{display:none}" +
       ".shstep{display:inline-flex;align-items:center;gap:6px}.shstep b{font:500 12px var(--mono);color:var(--accent);min-width:1.6em;text-align:center}.shstep .ibtn{margin-left:4px}" +
@@ -106,8 +144,10 @@
     D.pieces.forEach(function (pc) { if (shown[pc.id]) return; shown[pc.id] = 1; var w = wrapOf(pc); if (human(pc.id)) hum++; if (w) n[w] = (n[w] || 0) + 1; else if (onWrapper(pc) && !window.WrapBlind) wrp++; else dis++; });
     var all = Object.keys(shown).length, wtxt = wrp ? " " + wrp + " lie on the wrapper, which is not papyrus." : "";
     if (src === "hx") { $("bk-shsum").textContent = (all - dis - wrp) + " of " + all + " strands lie on a HerculeX layer (" + W + " layers in this block)." + wtxt; return; }
+    var c = check();
     $("bk-shsum").textContent = (all - dis - wrp) + " of " + all + " strands on a wrap, " + dis + " disputed" +
-      (hum ? ", " + hum + " from your turn labels" : "") + "." + wtxt;
+      (hum ? ", " + hum + " from your turn labels" : "") + "." + wtxt +
+      (c ? " Against HerculeX in this block: " + Math.round(100 * c.same) + "% of strand length on the same layer, " + Math.round(100 * c.near) + "% within one layer. Colour \u201cour labels vs HerculeX\u201d shows where: green same, amber one apart, red further, grey no label from one of the two." : "");
   }
   /* Move the page's peel slider to n wraps lifted. Goes through the page's own "peel less" button so Minority Report mode,
      its demonstration and the read-out all behave as if she had moved the slider herself. */
@@ -162,10 +202,48 @@
     return out;
   }
 
+  /* This block's own files: real bodies (block 1 only so far) and our sheet labels. Run at the start and again when another
+     block is swapped in (blocks.js); an answer for a block that is no longer on show is dropped. */
+  function loadBlock() {
+    var SRCB = window.BlockSource || {}, bid = SRCB.id, a = api, now = function () { return window.BlockSource === SRCB; };
+    DIR = SRCB.dir || "blk/b0/"; ONLY1 = !!(window.BlockSource && !SRCB.extras);
+    if ($("bk-shnote")) $("bk-shnote").hidden = !ONLY1;
+    if (!ONLY1) fetch(DIR + "wraps/index.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.files && now()) WI = d; })
+      .catch(function () { /* no real bodies for this block */ });
+    /* Other blocks: one packed file for all of them (blk/sheets-all.json, tools/pack_block_sheets.py: the page may hold
+       only 511 files), else the block's own sheets.json where a host has it. */
+    if (PUB) return;          // public copy: HerculeX layers only (loaded by hxsheet.js when asked for), no labels of our own
+    /* A curved slice keeps its labels in the list of big cuts (blk/big.json, inline "sheets.json": [id, wrap, dispute] rows,
+       tools/stage_sheet_slabs.py --layers; made by tools/sheet_label.py on the slice's flat grid). */
+    (SRCB.box ? (SRCB.ready || Promise.resolve()).then(function () {
+      var e = SRCB.inl && SRCB.inl["sheets.json"]; if (!e || !Array.isArray(e.strands)) return null;
+      return { strands: e.strands.map(function (s) { return { id: s[0], wrap: s[1], dispute: !!s[2], why: s[3] || "", band: s[4], moved: s[5], loose: !!s[6] }; }), joins: [] };      // why: a fibre-flow block's review flags; band, moved, loose: the assembly line (tools/line_pack.py)
+    }) : ONLY1 ? fetch("blk/sheets-all.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+      var e = p && p.blocks && p.blocks[bid]; if (!e) return fetch(DIR + "sheets.json").then(function (r) { return r.ok ? r.json() : null; });
+      return { strands: e.strands.map(function (s) { return { id: s[0], wrap: s[1], dispute: !!s[2] }; }),
+               joins: e.joins.map(function (j) { return { i: j[0], a: j[1], b: j[2], ripples_across: j[3] }; }) };
+    }) : fetch(DIR + "sheets.json").then(function (r) { return r.ok ? r.json() : null; })).then(function (d) {
+      if (!d || !Array.isArray(d.strands) || !now()) return;
+      var m = {}; d.strands.forEach(function (s) { m[s.id] = s; }); S = m; chk = null;
+      (d.joins || []).forEach(function (j) { J[j.i] = j; });
+      if (api.data()) { setPeelKey(); view.refresh(); a.render(); }
+    }).catch(function () { /* no file: the card says so */ });
+  }
+
   (window.BlockPlugins = window.BlockPlugins || []).push({
     name: "sheets",
     init: function (a) {
       api = a; view = a.view; build();
+      view.addDim(function (pc) { var f = focusNow(); return !!f && wrapOf(pc) !== f; });
+      var bar = document.querySelector(".c3zoom"), help = $("b3help");       // the layers button, on the view's toolbar above the "?"
+      if (bar) {
+        var fb = el("button", { type: "button", id: "bk-shfocus", "aria-pressed": "false", "aria-label": "Layer focus: tap a strand, the other layers go grey", title: "Layer focus: tap a strand, the other layers go grey" },
+          '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2L14 5L8 8L2 5Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M2 8L8 11L14 8M2 11L8 14L14 11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>');
+        bar.insertBefore(fb, help && help.parentNode === bar ? help : null);
+        fb.addEventListener("click", function () { setFocus(!focusOn); });
+      }
+      view.addColour("shcheck", function (pc) { var d = checkDiff(pc); return [d == null ? MID : d === 0 ? CHK.ok : Math.abs(d) === 1 ? CHK.near : CHK.far, 1.0]; });
+      $("b3mode").addEventListener("change", function () { if ($("b3mode").value === "shcheck" && !(window.HxLayers && window.HxLayers.ready())) document.dispatchEvent(new Event("hx-layers-want")); });
       view.addColour("sheet", function (pc) { var w = wrapOf(pc); return w ? [wrapColour(w, pc.f), 1.0] : onWrapper(pc) && !window.WrapBlind ? [window.HxLayers.wrapperColour(), 1.0] : [MID, 1.0]; });
       function info(o) { $("bk-shinfo").hidden = !o; $("bk-shinfobtn").setAttribute("aria-expanded", String(o)); }
       $("bk-shinfobtn").addEventListener("click", function (e) { e.stopPropagation(); info($("bk-shinfo").hidden); });
@@ -176,27 +254,19 @@
       $("bk-shmore").addEventListener("click", function () { lift(stepNow() + 1); });
       document.addEventListener("wrap-blind", function () { if (S || src === "hx") setPeelKey(); view.refresh(); a.render(); });      // handcheck.js switched blind marking on or off
       $("bk-shsrc").addEventListener("change", function () { setSource($("bk-shsrc").value); });
-      document.addEventListener("hx-layers", function () { if ((src === "hx" || S) && api.data()) { setPeelKey(); view.refresh(); a.render(); } });      // also for our labels: the wrapper's strands drop out
+      document.addEventListener("hx-layers", function () { chk = null; if ((src === "hx" || S) && api.data()) { setPeelKey(); view.refresh(); a.render(); } });      // also for our labels: the wrapper's strands drop out
       $("bk-shon").addEventListener("change", function () { on = $("bk-shon").checked; setPeelKey(); a.render(); });
       $("bk-shall").addEventListener("change", function () { liftAll = $("bk-shall").checked; setPeelKey(); a.render(); });
       $("bk-shreal").addEventListener("change", function () { realOnSwitch = $("bk-shreal").checked; updateReal(); });
-      if (!ONLY1) fetch(DIR + "wraps/index.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.files) WI = d; })
-        .catch(function () { /* no real bodies for this block */ });
       document.addEventListener("turn-labels", function () { if (S && api.data()) { setPeelKey(); view.refresh(); a.render(); } });
-      /* Other blocks: one packed file for all of them (blk/sheets-all.json, tools/pack_block_sheets.py: the page may hold
-         only 511 files), else the block's own sheets.json where a host has it. */
-      var bid = window.BlockSource && window.BlockSource.id;
-      if (PUB) return;          // public copy: HerculeX layers only (loaded by hxsheet.js when asked for), no labels of our own
-      (ONLY1 ? fetch("blk/sheets-all.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
-        var e = p && p.blocks && p.blocks[bid]; if (!e) return fetch(DIR + "sheets.json").then(function (r) { return r.ok ? r.json() : null; });
-        return { strands: e.strands.map(function (s) { return { id: s[0], wrap: s[1], dispute: !!s[2] }; }),
-                 joins: e.joins.map(function (j) { return { i: j[0], a: j[1], b: j[2], ripples_across: j[3] }; }) };
-      }) : fetch(DIR + "sheets.json").then(function (r) { return r.ok ? r.json() : null; })).then(function (d) {
-        if (!d || !Array.isArray(d.strands)) return;
-        var m = {}; d.strands.forEach(function (s) { m[s.id] = s; }); S = m;
-        (d.joins || []).forEach(function (j) { J[j.i] = j; });
-        if (api.data()) { setPeelKey(); view.refresh(); a.render(); }
-      }).catch(function () { /* no file: the card says so */ });
+      loadBlock();
+    },
+    /* Another block swapped in (blocks.js, no page load): drop this block's labels and real bodies and load the new block's.
+       The switches (peel by sheet, layers from, lift disputed, real bodies, layer focus) stay as they are. */
+    swap: function () {
+      S = null; J = {}; W = 0; chk = null; step = 0; curN = 0; WI = null; realSig = ""; tapSet = {}; prefetched = false; focus = 0; wanted = false;
+      if ($("bk-sheet")) $("bk-sheet").hidden = true;
+      setPeelKey(); loadBlock();
     },
     render: function (j) {
       var D = api.data(); if (!D) return;
@@ -221,12 +291,16 @@
       chip.textContent = txt; chip.hidden = !txt;
     },
     describe: function (pc) {       // called when a strand is tapped: also brings in its real body and its neighbours'
+      if (focusOn && pc && !window.WrapBlind) { var fw = wrapOf(pc); if (fw && fw !== focus) { focus = fw; setTimeout(focusShow, 0); } }      // layer focus follows the tap
       if (tapOn && WI && pc) { tapSet = neighbours(pc); updateReal(); }
       if (onWrapper(pc) && !window.WrapBlind) return ", on the wrapper (not papyrus)";
       if (src === "hx" && !window.WrapBlind) { var hl = wrapOf(pc); return hl ? ", HerculeX layer " + hl : ", not on a HerculeX layer"; }
       if (!S || window.WrapBlind) return ""; var h = human(pc.id), s = S[pc.id];
       if (h) return ""; if (!s || !s.wrap) return ", no sheet label";
-      return ", automatic wrap " + s.wrap + (s.dispute ? " (disputed)" : "");
+      var cd = checkDiff(pc);
+      if (s.why !== undefined) return ", wrap section " + s.wrap + (s.band != null ? " (band wrap " + s.band + ")" : "") + (s.moved ? ", moved to " + s.moved : "") + (s.loose ? ", kept as a loose strand" : "") +
+        (s.dispute ? " (flagged: " + whyText(s.why) + ")" : s.why ? " (note: " + whyText(s.why) + ")" : "");
+      return ", automatic wrap " + s.wrap + (s.dispute ? " (disputed)" : "") + (cd == null ? "" : cd === 0 ? ", same layer as HerculeX" : ", " + Math.abs(cd) + " layer" + (Math.abs(cd) === 1 ? "" : "s") + (cd > 0 ? " inside" : " outside") + " HerculeX\u2019s");
     },
     state: function (rec) { rec.sheet_peel = on; rec.sheet_lift_disputed = liftAll; rec.sheet_source = src; },
     apply: function (s) {

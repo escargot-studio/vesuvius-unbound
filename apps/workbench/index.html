@@ -9,6 +9,7 @@
 <body>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+@view-transition{navigation:auto}      /* stepping to another block cross-fades the page instead of flashing white (her ask, 4 Dec 02:47) */
 :root{
   --bg:#F8FAFC; --surface:#FFFFFF; --ink:#0F172A; --ink2:#334155; --muted:#64748B; --line:#E2E8F0; --soft:#F1F5F9;
   --accent:#2563EB; --accent-soft:#EFF6FF; --on-accent:#ffffff; --bad:#DC2626; --good:#047857; --good-bg:#ECFDF5; --good-line:#A7F3D0;
@@ -300,7 +301,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
 .viewcard{padding:8px}
 .v3{margin:0}
 .c3wrap{background:var(--panel);container-type:inline-size}
-.c3wrap .c3pen,.c3zoom,.c3foot .legend,.c3hint{background:rgba(15,23,42,.85);border:1px solid rgba(51,65,85,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 25px rgba(0,0,0,.35)}
+.c3wrap .c3pen,.c3zoom,.c3cams,.c3foot .legend,.c3hint{background:rgba(15,23,42,.85);border:1px solid rgba(51,65,85,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 25px rgba(0,0,0,.35)}
 .c3wrap .c3pen{left:14px;top:14px;gap:2px;padding:4px;border-radius:12px;max-width:calc(100% - 76px)}
 .c3wrap .c3pen button{height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#CBD5E1;font-size:12px;font-weight:500}
 .c3wrap .c3pen button:first-child{background:#1E293B;color:#E2E8F0}
@@ -312,7 +313,18 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
 .c3zoom{right:14px;top:14px;gap:2px;padding:4px;border-radius:12px}
 .c3zoom button{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#E2E8F0;font-size:1.05rem}
 .c3zoom button:hover{background:#1E293B;color:#fff}
-.c3zoom button[aria-expanded=true]{background:#E2E8F0;color:#0F172A}
+.c3zoom button[aria-expanded=true],.c3zoom button[aria-pressed=true]{background:#E2E8F0;color:#0F172A}
+.c3zoom button{display:inline-flex;align-items:center;justify-content:center;padding:0}
+/* the right edge of the view: the zoom tools, and under them the camera's quick views (her ask, 2 Dec 22:42) */
+.c3side{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100% - 28px);overflow-y:auto;scrollbar-width:none;pointer-events:none;z-index:1}
+.c3side>*{pointer-events:auto;flex:none}
+.c3side .c3zoom{position:static}
+.c3cams{display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:12px}
+.c3cams button{height:28px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#CBD5E1;font:500 11.5px var(--sans);cursor:pointer;white-space:nowrap;text-align:center}
+.c3cams button[hidden]{display:none}
+.c3cams button:hover{background:#1E293B;color:#fff}
+.c3cams button[aria-pressed=true]{background:#E2E8F0;color:#0F172A}
+.c3cams button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .c3mode{top:14px;padding:6px 14px;font-size:12px;font-weight:500;letter-spacing:0;border-color:rgba(59,130,246,.5);background:rgba(23,37,84,.9);color:#DBEAFE;box-shadow:0 10px 25px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .c3mode::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#60A5FA;margin-right:8px;animation:mrping 1.6s ease-out infinite}
 @keyframes mrping{0%{box-shadow:0 0 0 0 rgba(96,165,250,.7)}100%{box-shadow:0 0 0 8px rgba(96,165,250,0)}}
@@ -448,14 +460,26 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
       <figure class="view v3">
         <div class="c3wrap">
           <canvas id="b3" tabindex="0" aria-label="3D view of the edge block: traced strands over the raw scan"></canvas>
-          <div class="c3zoom">
-            <button type="button" id="b3in" aria-label="Zoom in" title="Zoom in">+</button>
-            <button type="button" id="b3out" aria-label="Zoom out" title="Zoom out">−</button>
-            <button type="button" id="b3reset" aria-label="Reset the view to the whole block" title="Reset the view">⟲</button>
-            <button type="button" id="b3help" aria-expanded="false" aria-controls="b3hint" aria-label="How to move around" title="How to move around">?</button>
+          <div class="c3side">
+            <div class="c3zoom">
+              <button type="button" id="b3in" aria-label="Zoom in" title="Zoom in">+</button>
+              <button type="button" id="b3out" aria-label="Zoom out" title="Zoom out">−</button>
+              <button type="button" id="b3reset" aria-label="Reset the view to the whole block" title="Reset the view">⟲</button>
+              <button type="button" id="b3fit" aria-label="Fit everything in the view, lifted layers too" title="Fit everything in the view, lifted layers too"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" id="b3slide" aria-pressed="false" aria-label="Slide the view with a plain drag" title="Slide: a plain drag moves the view instead of turning it"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M8 1.5L6 3.5M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1.5 8l2-2M1.5 8l2 2M14.5 8l-2-2M14.5 8l-2 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" id="b3loupe" aria-pressed="false" aria-label="Loupe: draw a rectangle to zoom into it" title="Loupe: draw a rectangle on the view to zoom into it"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.3 10.3L14.2 14.2M6.8 4.9v3.8M4.9 6.8h3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+              <button type="button" id="b3help" aria-expanded="false" aria-controls="b3hint" aria-label="How to move around" title="How to move around">?</button>
+            </div>
+            <div class="c3cams" role="group" aria-label="Camera">
+              <button type="button" data-v="join" class="audit-only" title="Go to the join being checked">Join</button>
+              <button type="button" data-v="home" title="The whole block from a corner">Whole</button>
+              <button type="button" data-v="side" title="Side on: the layers seen on edge, one above the other">Side on</button>
+              <button type="button" data-v="top" title="From outside the scroll: the sheet seen face on">Outside</button>
+              <button type="button" data-v="close" id="b3close" hidden title="Close up: about 5 mm across, where you are looking">Close up</button>
+            </div>
           </div>
           <button type="button" class="c3mode" id="b3minority" hidden aria-label="Minority Report mode is on. Press to put the layers back and bring the scan back.">Minority Report mode: ON <span aria-hidden="true">✕</span></button>
-          <figcaption class="c3hint" id="b3hint" hidden><button type="button" class="c3hintx" id="b3hintx" aria-label="Close this tip" title="Close">✕</button><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to select it.<span class="audit-only"> The yellow box is the part being audited; the dots are the other joins.</span></span></figcaption>
+          <figcaption class="c3hint" id="b3hint" hidden><button type="button" class="c3hintx" id="b3hintx" aria-label="Close this tip" title="Close">✕</button><span>Drag to turn, scroll or pinch to zoom, Shift-drag or two fingers to slide, tap a strand to select it. The arrows button makes a plain drag slide; the corners button fits everything in the view; with the loupe on, draw a rectangle to zoom into it.<span class="audit-only"> The yellow box is the part being audited; the dots are the other joins.</span></span></figcaption>
           <div class="c3foot">
             <p class="c3msg" id="bk-msg" role="status"></p>
             <div class="legend" aria-label="Colour key">
@@ -478,8 +502,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
       <div class="insphead"><h2>Controls</h2><span class="sel" id="bk-sel">No strand selected</span></div>
       <div class="panel">
           <div class="tools">
-            <span class="gl">View <small>Camera</small></span>
-            <span class="seg cam" role="group" aria-label="Camera"><button type="button" data-v="join" class="audit-only">This join</button><button type="button" data-v="home">Whole block</button><button type="button" data-v="side">Side on</button><button type="button" data-v="top">From outside</button></span>
+            <span class="gl">View</span>
             <label class="spread">Colours <select id="b3mode"><option value="focus">grey, join in colour</option><option value="depth">by depth</option><option value="family">by direction</option><option value="piece">one per strand</option></select></label>
             <label class="spread">Fibre bodies <input type="checkbox" id="b3body"></label>
           </div>
@@ -498,7 +521,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
               <div class="prow"><span class="plab">Peel</span><span class="depth val" id="b3peeltxt">nothing lifted</span></div>
               <div class="peelline"><button type="button" class="step" id="b3less" aria-label="Peel a little less">−</button><label class="grow"><span class="sr">Peel from the outer edge in</span><input type="range" id="b3peel" min="0" max="1000" step="1" value="0"></label><button type="button" class="step" id="b3more" aria-label="Peel a little more">+</button></div>
               <div class="prow"><label class="plab" for="b3gain">Spread</label></div>
-              <input type="range" id="b3gain" min="1" max="20" step="0.5" value="4" aria-label="Spread of lifted layers">
+              <input type="range" id="b3gain" min="1" max="20" step="0.5" value="10.5" aria-label="Spread of lifted layers">
             </div>
           </div>
           <div class="tools" id="b3showrow" data-ship="private">
@@ -536,14 +559,15 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3
   function setHint(o, remember) { hint.hidden = !o; hb.setAttribute("aria-expanded", String(o)); if (remember) { try { localStorage.setItem("vc-hint-seen", "1"); } catch (e) { /* blocked */ } } }
   setHint(!seen, false);                         // shown on a first visit, then only when asked for
   hb.addEventListener("click", function () { setHint(hint.hidden, true); });
-  hint.addEventListener("click", function () { setHint(false, true); });          // tap the tip (or its ✕) to close it; it never covers the ? button
+  hint.addEventListener("click", function () { setHint(false, true); });          // tap the tip (or its ✕) to close it; it never covers the ? button (public PR 1, 9 Dec)
   $("b3").addEventListener("pointerdown", function () { if (!hint.hidden) setHint(false, true); }, { passive: true });   // touching the view closes it too
-  $("b3reset").addEventListener("click", function () { var b = document.querySelector('#bk-insp .seg button[data-v="home"]'); if (b) b.click(); });
-  var cams = document.querySelectorAll("#bk-insp .seg.cam button");      // the last camera button pressed stays lit until the view is moved by hand
+  $("b3reset").addEventListener("click", function () { var b = document.querySelector('.c3cams button[data-v="home"]'); if (b) b.click(); });
+  var cams = document.querySelectorAll(".c3cams button");      // the last camera button pressed stays lit until the view is moved by hand
   function lit(b) { Array.prototype.forEach.call(cams, function (c) { c.setAttribute("aria-pressed", String(c === b)); }); }
   Array.prototype.forEach.call(cams, function (c) { c.addEventListener("click", function () { lit(c); }); });
   ["pointerdown", "wheel"].forEach(function (ev) { $("b3").addEventListener(ev, function () { lit(null); }, { passive: true }); });
   $("b3in").addEventListener("click", function () { lit(null); }); $("b3out").addEventListener("click", function () { lit(null); });
+  $("b3fit").addEventListener("click", function () { lit(null); }); $("b3loupe").addEventListener("click", function () { lit(null); });
   var mrb = $("b3mrbox"), tried = null; try { tried = localStorage.getItem("vc-mr-tried"); } catch (e) { /* blocked */ }
   if (tried) mrb.classList.add("tried");         // the "Try me" tag and the pulse stop once the switch has been used on this device
   $("b3mr").addEventListener("change", function () { mrb.classList.add("tried"); try { localStorage.setItem("vc-mr-tried", "1"); } catch (e) { /* blocked */ } });

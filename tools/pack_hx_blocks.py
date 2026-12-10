@@ -50,6 +50,9 @@ def main(out, srcs, layers=None):
                 if l is not None and conf >= 0.3: code[k] = l + 2
             code = code[np.concatenate(order)]
             idx[bid]["gl"] = base64.b64encode(gzip.compress(code.tobytes(), 9, mtime=0)).decode()
+            own = lb.get("numbering") == "this block only"      # the 10 mm test blocks: numbered on their own, no wrapper layer
+            idx[bid]["gl_own"] = own
+            idx[bid]["gl_wrap"] = None if own else L.get("wrapper_layer")
     raw = np.concatenate(parts).tobytes()
     json.dump({"format": "hx-pack/1", "source": d.get("source"), "scale": SCALE, "count": at, "blocks": idx,
                "layers": L and {"what": "gl: HerculeX's whole-sheet layer number + 2 per point (0: none or unsure)", "status": L.get("status"), "wrapper_layer": L.get("wrapper_layer")}},

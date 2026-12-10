@@ -4,17 +4,17 @@
   "use strict";
   var KEY = "vc-nav-open", REPO = "https://github.com/escargot-studio/vesuvius-unbound";
   var here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
-  var onHowto = here.indexOf("howto") === 0, onBlocks = here.indexOf("blocks") === 0, onCommunity = here.indexOf("community") === 0, onGilman = here.indexOf("gilman") === 0, onHx = here.indexOf("herculex") === 0;   // community.html: links to community works (private)     // blocks.html: the map of blocks (private)
+  var onHowto = here.indexOf("howto") === 0, onBlocks = here.indexOf("blocks") === 0, onCommunity = here.indexOf("community") === 0, onGilman = here.indexOf("gilman") === 0, onHx = here.indexOf("herculex") === 0, onCut = here.indexOf("cutplan") === 0, onCount = here.indexOf("count") === 0;   // community.html: links to community works (private)     // blocks.html: the map of blocks (private)
   var pub = !window.claude;
   /* Two modes of the same page. The default is Explore (view only); ?mode=audit audits joins.
      Explore hides everything marked .audit-only, switches off the answer keys so nothing can be marked by accident,
      shows every display option, and opens on a set look: fibre bodies, one colour per piece, both scan cuts, the whole block seen from above the corner of the cuts. */
   // The public copy (html[data-public]) has the Audit joins tab as a mock (a preview of a planned feature; answers stay in the browser) and no voting links.
   var publicCopy = document.documentElement.hasAttribute("data-public");
-  var params = new URLSearchParams(location.search), viewMode = !onHowto && !onBlocks && !onCommunity && !onGilman && !onHx && params.get("mode") !== "audit";
+  var params = new URLSearchParams(location.search), viewMode = !onHowto && !onBlocks && !onCommunity && !onGilman && !onHx && !onCut && !onCount && params.get("mode") !== "audit";
   /* A third tab: "Slice viewer" (was "Scan textures") (?mode=scan), public since 2 Dec. View-only like Explore, but
      the right panel holds only the scan card and scan3d.js opens the scan itself. */
-  var hasScan = !onHowto && !onBlocks && !onCommunity && !onGilman && !onHx, scanMode = viewMode && hasScan && params.get("mode") === "scan";
+  var hasScan = !onHowto && !onBlocks && !onCommunity && !onGilman && !onHx && !onCut && !onCount, scanMode = viewMode && hasScan && params.get("mode") === "scan";
   if (scanMode) viewMode = false;
   if (viewMode || scanMode) {
     document.documentElement.setAttribute("data-mode", scanMode ? "scan" : "view");
@@ -31,16 +31,19 @@
       if (scanMode) { setTimeout(function () { window.BlockApp.apply({ join_marks: false }); }, 0); return; }      // no join dots on the scan; scan3d.js does the rest
       var k = window.BlockSource && window.BlockSource.box ? 3.3 : 1;      // a 10 mm box (blocks.js) is 3.3 times a small block: the same look from further back
       setTimeout(function () {
-        window.BlockApp.apply({ join_marks: false, fibre_bodies: true, colour: "piece", strands: true, scan_join: false, scan_across: true, scan_upright: true, peel: 0,
+        window.BlockApp.apply({ join_marks: false, fibre_bodies: !!(window.BlockSource && window.BlockSource.box), colour: "piece", strands: true, scan_join: false, scan_across: true, scan_upright: true, peel: 0,
           camera: { theta: -2.5, phi: 1.1, dist: 700 * k, target: [0, -40 * k, 0] } });     // looking into the corner of the two scan cuts, outer surface at the back
       }, 0);
     };
   }
   var links = [
     { href: "index.html", label: "Explore (View only)", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", cur: viewMode },
-    { href: "index.html?mode=audit", label: publicCopy ? "Audit joins (Mock)" : "Audit joins", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !onBlocks && !onCommunity && !onGilman && !onHx && !viewMode && !scanMode },
+    { href: "index.html?mode=audit", label: publicCopy ? "Audit joins (Mock)" : "Audit joins", icon: "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9", cur: !onHowto && !onBlocks && !onCommunity && !onGilman && !onHx && !onCut && !onCount && !viewMode && !scanMode },
     { href: "index.html?mode=scan", label: "Slice viewer", icon: "M12 2l10 5-10 5L2 7l10-5zM2 12l10 5 10-5M2 17l10 5 10-5", cur: scanMode },
-    publicCopy ? null : { href: "blocks.html", label: "Scroll Overview", icon: "M19 17V5a2 2 0 0 0-2-2H4M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3", cur: onBlocks },
+    { href: "blocks.html", label: "Scroll Overview", icon: "M19 17V5a2 2 0 0 0-2-2H4M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3", cur: onBlocks },
+    publicCopy ? null : { href: "cutplan.html", label: "Cut plan", icon: "M12 2a10 10 0 1 0 10 10H12V2zM12 12l7-7M12 12v10", cur: onCut },   // cutplan.html: 3D model of the cake-slice cut (private)
+    publicCopy ? null : { href: "count.html", label: "Count the layers", icon: "M4 6h16M4 12h16M4 18h16M8 4v16M14 9l2 2 3-4", cur: onCount },   // count.html: private (tools/count_page_into_workbench.py)
+    publicCopy ? null : { href: "https://claude.ai/artifact/1TA9DYoApK8zd7xSs4Xq6W", label: "Ink viewer (two scans) ↗", icon: "M4 4h7v16H4zM13 4h7v16h-7M6.5 9l2 2M15.5 13l2 2", cur: false },   // standalone private page (apps/ink-viewer): golden ink tiles at two resolutions; too many files to live inside this artifact
     publicCopy ? null : { href: "community.html", label: "Community works", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", cur: onCommunity },
     { href: "herculex.html", label: "HerculeX whole sheet", sub: !publicCopy, icon: "M3 6c3-2 6 2 9 0s6-2 9 0M3 12c3-2 6 2 9 0s6-2 9 0M3 18c3-2 6 2 9 0s6-2 9 0", cur: onHx },
     publicCopy ? null : { href: "gilman.html", label: "120 wrap surfaces", sub: true, icon: "M12 12a1 1 0 1 0 2 0 3 3 0 1 0-6 0 5 5 0 1 0 10 0 7 7 0 1 0-14 0 9 9 0 1 0 18 0", cur: onGilman },
@@ -89,6 +92,16 @@
       '<span class="lbl">' + l.label + (l.ext ? ' <span class="ext">↗</span>' : "") + "</span></a>";
   });
   nav.innerHTML = html + "</div>";
+  /* blocks.js swapped another block in place (Next / Previous block, no page load): the tab links follow it. */
+  document.addEventListener("block-change", function (e) {
+    var bid = e.detail && e.detail.id; if (!bid) return;
+    [].forEach.call(nav.querySelectorAll("a[href]"), function (a) {
+      var h = a.getAttribute("href"); if (!/^(index|blocks)\.html/.test(h)) return;
+      var q = h.indexOf("?"), p = new URLSearchParams(q < 0 ? "" : h.slice(q + 1));
+      if (bid === "b0") p.delete("block"); else p.set("block", bid);
+      var t = p.toString(); a.setAttribute("href", (q < 0 ? h : h.slice(0, q)) + (t ? "?" + t : ""));
+    });
+  });
 
   function wide() { return window.matchMedia("(min-width:1000px)").matches; }
   var saved = null; try { saved = localStorage.getItem(KEY); } catch (e) { /* blocked */ }

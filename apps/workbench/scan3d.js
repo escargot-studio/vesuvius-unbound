@@ -166,10 +166,13 @@
     if (loading || vox) return;
     loading = true; msg("Loading the scan (about 3 MB)…");
     if (!vw.renderer.capabilities.isWebGL2) { failed = true; msg("This browser cannot show 3D scans (it needs WebGL 2)."); return; }
+    var me = BID;          // a block swapped in meanwhile drops this load
     scanCard().then(function (h) {
+      if (me !== BID) throw new Error("gone");
       head = h;
       return new Promise(function (ok, bad) { var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = bad; im.src = h.src;     /* crossOrigin: Hugging Face on the public copy; without CORS the canvas cannot be read */ });
     }).then(function (im) {
+      if (me !== BID) throw new Error("gone");
       var S = head.size, W = S[0], N = S[1], Z = S[2], cols = head.cols;
       var cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
       var cx = cv.getContext("2d"); cx.drawImage(im, 0, 0);
@@ -183,7 +186,7 @@
       B = { lo: [head.t[0], head.n[0], -head.z[1]], hi: [head.t[1], head.n[1], -head.z[0]] };
       surfInit(); if (!SURF) { st.hide = false; $("s3hide").checked = false; $("s3hide").disabled = true; }
       build3d(); loading = false; drawTags(); update(); msg("");
-    }).catch(function (e) { loading = false; failed = true; msg(e && e.message === "none" ? "There is no scan cut for this block yet." : "The 3D scan could not be loaded."); });
+    }).catch(function (e) { if (me !== BID) return; loading = false; failed = true; msg(e && e.message === "none" ? "There is no scan cut for this block yet." : "The 3D scan could not be loaded."); });
   }
 
   /* The holder wall: the scan of the tube the scroll sits in, a smooth bright shell just outside the papyrus. With "Hide the
@@ -581,6 +584,23 @@
       return Object.keys(tags).filter(function (k) { return tags[k].block === blk; }).map(function (k) {
         var t = tags[k]; return ["texture", t.b, "block " + t.p.join(" "), "scan " + (t.xyz || []).join(" "), t.note].join("\t");
       });
+    },
+    /* Another block swapped in (blocks.js, no page load): this block's scan leaves the view, the new block's comes in if the
+       scan is on. The cut, its level and the switches stay. */
+    swap: function () {
+      stop(); if (tagging) setTagging(false);
+      if (mesh) { vw.scene.remove(mesh); mesh.geometry.dispose(); }
+      if (mat) mat.dispose(); if (tex) tex.dispose();
+      if (marks) { vw.scene.remove(marks); marks.children.slice().forEach(function (m) { m.geometry.dispose(); m.material.dispose(); }); }
+      if (hxMesh) { vw.scene.remove(hxMesh); hxMesh.geometry.dispose(); hxMesh.material.dispose(); }
+      DIR = (window.BlockSource && window.BlockSource.dir) || "blk/b0/"; OTHER = !!(window.BlockSource && !window.BlockSource.extras); BID = (window.BlockSource && window.BlockSource.id) || "b0";
+      head = null; vox = null; tex = null; mesh = null; mat = null; marks = null; loading = false; failed = false;
+      hxMesh = null; hxSegs = []; hxSig = ""; SURF = null; B = null; pending = null;
+      if ($("s3pick")) $("s3pick").hidden = true;
+      msg("");
+      if ($("s3hide")) { $("s3hide").disabled = false; }
+      if (st.on) load();
+      if (st.hx && window.HxLayers) setTimeout(function () { if (!window.HxLayers.sheet()) window.HxLayers.want(); }, 0);      // after hxsheet.js has dropped the block before
     },
     state: function (rec) { rec.scan3d = st.on; rec.scan3d_cut = { axis: st.axis, pos: Math.round(st.pos * 1000) / 1000, flip: st.flip }; rec.scan3d_level = st.iso; rec.scan3d_hx = st.hx; rec.texture_tags = Object.keys(tags).length; },
     apply: function (s) {
