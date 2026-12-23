@@ -121,7 +121,7 @@ python3 tools/block_grow.py apps/workbench/blk/b0 ct_cache
 
 ## Licences and credits
 
-- **Code** (the page and the scripts): MIT, see `LICENSE`.
+- **Code** (the page and the scripts): CC BY-NC 4.0, see `LICENSE`. Non-commercial use only, with credit to escargot-studio. Versions published under MIT before 23 December 2026 stay under MIT.
 - **Data and pictures derived from the scan, the fibre set or the HerculeX sheet** (everything in `blk/`, `herculex/` and `docs/`, and the block dataset): CC BY-NC 4.0, the licence of their sources. Non-commercial use only, with credit to:
   - the scan: Vesuvius Challenge, PHerc. 1545, volume 20250821151648 (9.362 µm), CC BY-NC 4.0;
   - the fibres: AFV v2, Qual's fibre model, run by praveenperera (`praveenperera/afv-v2-fibers` on Hugging Face), CC BY-NC 4.0;
