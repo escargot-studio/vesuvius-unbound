@@ -2,11 +2,23 @@
 
 A little snail working on the Vesuvius Challenge: reading a rolled-up, carbonised Herculaneum scroll from its CT scan without opening it.
 
-This repository starts with one tool, the **3D Workbench**. More will come as the work goes on.
+## Updated recently
+
+### Carbon-on-carbon holotomography for ink detection
+
+Can X-rays taken at different detector distances reveal writing on carbonised papyrus? We combined four scans of PHerc. 175A and traced a possible C in ten sections.
+
+![Ten sections of a possible C at two depths, using all viewing angles and edge-on views](research/carbon-to-carbon-detection-holotomography/figures/c-curve.png)
+
+The upper arm stood out against ten comparison patches when viewed nearly edge-on. The contrast didn’t follow the whole curve, and combining four distances showed no clear advantage over 6 m alone. We still can’t confirm whether the mark contains ink.
+
+[**Explore the illustrated research**](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/) · [Methods, data and tutorial](research/carbon-to-carbon-detection-holotomography/)
+
+## 3D Workbench
 
 ![The 3D Workbench: fibre bodies over two scan cuts of PHerc. 1545](docs/explore.jpg)
 
-## Explore 54 blocks in 3D
+### Explore 54 blocks in 3D
 
 **Open it: https://escargot-studio.github.io/vesuvius-unbound/apps/workbench/**
 
@@ -14,7 +26,7 @@ Nothing to install and no sign-up. Turn a block, zoom in, switch the scan cuts a
 
 Built on community work: the AFV v2 fibres (Qual's model, praveenperera's fibre set) and the HerculeX whole-scroll sheet (brak's unwrap, made with adam's HerculeX). See [Licences and credits](#licences-and-credits).
 
-## What's new
+## What's new in the Workbench
 
 - **Scroll Overview with the bands** (10 Dec): the whole of PHerc. 1545 in 3D as height bands. Pick a band, and a band we have laid out shows the blocks we plan to cut it into; tap a block, or type its number, to read its size, ring and tags. Colour the blocks by papyrus, ring or tags.
 - **New view tools**: Fit, Slide and a Loupe on the 3D view, and the camera's quick views (Whole, Side on, Outside) beside them.
@@ -121,7 +133,8 @@ python3 tools/block_grow.py apps/workbench/blk/b0 ct_cache
 
 ## Licences and credits
 
-- **Code** (the page and the scripts): CC BY-NC 4.0, see `LICENSE`. Non-commercial use only, with credit to escargot-studio. Versions published under MIT before 23 December 2026 stay under MIT.
+- **Carbon-on-carbon study** — [MIT](research/carbon-to-carbon-detection-holotomography/LICENSE) for original code and documentation. The scan-derived figures and measurements remain [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See [study credits](research/carbon-to-carbon-detection-holotomography/#licence-and-credits).
+- **Workbench code** (the page and the scripts): CC BY-NC 4.0, see `LICENSE`. Non-commercial use only, with credit to escargot-studio. Versions published under MIT before 23 December 2026 stay under MIT.
 - **Data and pictures derived from the scan, the fibre set or the HerculeX sheet** (everything in `blk/`, `herculex/` and `docs/`, and the block dataset): CC BY-NC 4.0, the licence of their sources. Non-commercial use only, with credit to:
   - the scan: Vesuvius Challenge, PHerc. 1545, volume 20250821151648 (9.362 µm), CC BY-NC 4.0;
   - the fibres: AFV v2, Qual's fibre model, run by praveenperera (`praveenperera/afv-v2-fibers` on Hugging Face), CC BY-NC 4.0;
