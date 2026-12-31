@@ -22,6 +22,16 @@ Start at **1** and follow the curve to **10**. The upper arm (1–2) stays orang
 
 **One arm stood out. We couldn’t trace the whole C or confirm that it was ink.**
 
+**What does “sideways” mean?**
+
+<a href="figures/viewing-angle.svg"><img align="left" width="420" src="figures/viewing-angle.svg" alt="Face-on and edge-on X-rays at a papyrus surface. The 85° beam is 5° above the paper."></a>
+
+The dashed teal line points straight out of the papyrus at the spot we measured. We call it the **normal**. A face-on beam follows that line (0°). An edge-on or “sideways” beam runs almost along the sheet (80–90° from the normal, or 0–10° from the surface).
+
+The drawing holds one small patch still. In the scanner the scroll rotated. Because the sheet curves, different parts of the C came into edge-on view at different times.
+
+<br clear="left">
+
 ## Comparing the C with unmarked papyrus
 
 We compared the upper arm with ten patches on the same winding where we saw no obvious writing. We viewed each patch nearly edge-on and repeated the comparison using two separate halves of the scan. The first panel in each row shows the upper arm. Compare the **black strip** with the **two cyan strips** beside it. Red means stronger contrast than the nearby paper. Blue means weaker.

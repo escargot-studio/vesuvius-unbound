@@ -145,6 +145,14 @@ We sampled nine positions from −69.12 to +69.12 µm along each normal, separat
 
 ### 4.5 Change the viewing direction
 
+<a href="figures/viewing-angle.svg"><img align="left" width="420" src="figures/viewing-angle.svg" alt="Face-on and edge-on X-rays at a papyrus surface. The 85° beam is 5° above the paper."></a>
+
+The dashed teal line points straight out of the papyrus at the spot we measured. We call it the **normal**. A face-on beam follows that line (0°). An edge-on or “sideways” beam runs almost along the sheet (80–90° from the normal, or 0–10° from the surface).
+
+The drawing holds one small patch still. In the scanner the scroll rotated. Because the sheet curves, different parts of the C came into edge-on view at different times.
+
+<br clear="left">
+
 We measured the acute angle between the beam and the local normal. At 0° the beam looks straight through the sheet. At 90° it travels along the sheet. We sampled four ranges, 0–10°, 25–35°, 55–65° and 80–90°. Within each range we sorted eligible pairs by incidence angle and selected up to 140 evenly spaced ranks.
 
 Alternating pairs formed two groups, A and B. For the edge-on comparison each group contained 70 pairs. Each centre strip and its flanks used identical views. The angular selection could change as the sheet curved. These partial reconstructions emphasise some directions and can produce streaks.
