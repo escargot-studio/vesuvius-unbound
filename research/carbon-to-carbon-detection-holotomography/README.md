@@ -1,6 +1,8 @@
 # Carbon-on-carbon holotomography for ink detection on the Herculaneum scrolls
 
-[**Read the full research report**](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/) · [Read on GitHub](./study.md)
+[**Read the full research report**](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/) · [Read on GitHub](./study.md) · [Download PDF](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/carbon-on-carbon-holotomography.pdf)
+
+Sannya Dang · 31 December 2026 · [DOI 10.5281/zenodo.25851610](https://doi.org/10.5281/zenodo.25851610)
 
 ## Introduction
 
