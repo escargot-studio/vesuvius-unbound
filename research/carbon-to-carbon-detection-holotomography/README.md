@@ -4,7 +4,7 @@
 
 Sannya Dang · 31 December 2026 · [DOI 10.5281/zenodo.25851610](https://doi.org/10.5281/zenodo.25851610)
 
-[**Download the revised manuscript v1.1**](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/carbon-on-carbon-holotomography-v1.1.pdf) · 23 pages · 1 January 2027
+[**Download the revised manuscript v1.1**](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/carbon-on-carbon-holotomography-v1.1.pdf) · 24 pages · 1 January 2027
 
 This edition clarifies how we selected candidate ink locations and places the tutorial after the references. The measurements and conclusions are unchanged.
 
