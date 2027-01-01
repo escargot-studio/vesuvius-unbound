@@ -2,9 +2,19 @@
 
 [Overview](README.md) · [Interactive report with detector diagram](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/) · [Worked example](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/saved-comparisons.zip)
 
+Sannya Dang · [Manuscript v1.1 (PDF, 24 pages)](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/carbon-on-carbon-holotomography-v1.1.pdf)
+
 ## Abstract
 
-Can several X-rays of a carbonised papyrus sheet reveal writing that a single image misses? We combined projections of PHerc. 175A acquired at four detector distances and compared them with a reconstruction from 6 m alone. Viewed edge-on, one arm of a suspected letter stood out against ten comparison patches in both halves of the scan. The contrast did not follow the whole curve consistently, and the four-distance calculation showed no advantage over 6 m alone in these tests. None of the sites had independently confirmed ink, so the experiment measures contrast rather than ink-detection accuracy.
+The Vesuvius Challenge aims to read the Herculaneum scrolls without physically unrolling them. Heat from the eruption of Mount Vesuvius left the papyrus fragile and carbonised. Even when X-ray scans reveal individual sheets, carbon ink absorbs X-rays much like the charred fibres beneath it. We asked whether combining scans taken at different detector distances could make possible writing stand out more clearly.
+
+For scroll PHerc. 175A, we aligned 133 keV X-ray projections acquired at 0.9, 3, 6 and 10 m. We used a fixed phase-to-absorption ratio to reconstruct the same sheet region from all four distances and from 6 m alone.
+
+Viewed nearly edge-on, part of one candidate showed stronger contrast than all ten comparison patches in both halves of the scan. We chose the angle and depth after inspecting the candidate. The contrast varied along the proposed stroke, and a second candidate did not consistently stand out from nearby papyrus.
+
+The four-distance and 6 m reconstructions agreed on all 20 edge-on classifications along the first candidate. These preliminary results show no clear advantage from combining distances under this model. Further work with verified ink strokes and bare papyrus is needed to establish whether the contrast is reproducible and specific to ink.
+
+The candidate ink locations were selected from the predictions of an existing texture-based ink detection workflow as the most promising areas in which to test our hypothesis. None has been independently confirmed as ink.
 
 ## 1. Introduction
 
@@ -15,6 +25,16 @@ Imagine tracing a single sheet of papyrus through hundreds of tightly wound laye
 That question lies at the heart of the [Vesuvius Challenge](https://scrollprize.org/faq). In AD 79, the eruption of Mount Vesuvius carbonised the papyrus scrolls at Herculaneum. The heat preserved the rolls in a form so fragile that opening them by hand can destroy the writing. X-ray computed tomography (CT) lets us follow the sheets inside a sealed roll and virtually unroll them. Finding the ink is a separate problem.
 
 A scribe writing with soot ink left carbon-rich strokes on a sheet that would itself become rich in carbon. The ink and the charred papyrus can absorb X-rays so similarly that a line of writing almost disappears against the sheet.
+
+![A closed scroll, one layer outlined in a CT slice and the flattened sheet](figures/unwrapping.svg)
+
+*Virtual unwrapping (schematic). A CT slice cuts across the roll at the dashed line. Software follows the highlighted arc through successive slices. Each arc becomes a row of the flat map, preserving the order of points along the sheet.*
+
+| A · Papyrus texture from CT | B · Ink reader prediction |
+| --- | --- |
+| ![Crossed papyrus fibres](figures/papyrus-ct.png) | ![The reader highlights a possible stroke in the same patch](figures/reader-prediction.png) |
+
+*Same patch of PHerc. 175A, winding 85. In A, look just left of centre among the vertical fibres. In B, a texture-based reader highlights a curved mark there. Brightness in B represents the reader’s prediction. Whether the mark is ink remains unknown. These images guided site selection before the four-distance experiment.*
 
 ### 1.2 What texture reveals, and what gets lost
 
@@ -50,7 +70,11 @@ We chose a band of [PHerc. 175A](https://scrollprize.org/data_browser/PHerc0175A
 
 A fibre, a fold or contact with the next sheet can also produce a strong, repeatable signal. The question is whether combining distances helps us distinguish writing from these ordinary features more reliably than a single distance can. That question remains open.
 
-## 2. Can a blurrier image still help?
+![Four detector positions at 0.9, 3, 6 and 10 metres, with 6 metres highlighted](figures/detector-positions.svg)
+
+*Four detector positions, shown schematically. The highlighted position is 6 m.* [Change the detector distance](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/#detector)
+
+## 2. Research question
 
 The Vesuvius Challenge organisers caution that “[more phase contrast isn&#x27;t always better](https://scrollprize.org/from_ash_to_text).” Their [published comparison](https://scrollprize.org/pdf/main-v2.pdf#page=40) shows the same slice of PHerc. 175A reconstructed separately at four detector distances. At 133 keV, with the same phase-retrieval setting, the layers become harder to distinguish as the detector moves farther away.
 
@@ -60,9 +84,9 @@ Our method aligns the four X-rays taken at each rotation angle and combines them
 
 We looked for three effects. First, a suspected stroke should differ from nearby papyrus in both halves of the scan. Second, the difference might depend on the angle between the beam and the local sheet. Third, combining distances should help distinguish the stroke from ordinary sheet features more reliably than a single distance. Each claim needs its own test.
 
-## 3. The data and the comparison patches
+## 3. Acquisition and candidate selection
 
-### 3.1 Two scans with different jobs
+### 3.1 Locating the sheet with CT and measuring contrast at four distances
 
 The [public PHerc. 175A data](https://scrollprize.org/data_browser/PHerc0175A) include a conventional 116 keV CT volume and a series of 133 keV projections covering a narrow band of the roll. We used the CT to locate the winding and estimate its orientation. We measured contrast from the projections. A match to the CT can help us find a sheet, but cannot tell us whether the sheet carries ink.
 
@@ -88,7 +112,7 @@ Five patches in each set had room for the test strip and both flanks in the edge
 
 The control names describe how the patches were selected. We have no independent proof that any patch is free of ink. The reader helped select both the target and the quiet areas, so the comparison favours visually different examples.
 
-## 4. From four X-rays to one reading
+## 4. Reconstruction and contrast measurement
 
 ### 4.1 From carbon composites to a papyrus sheet
 
@@ -96,9 +120,9 @@ Coindreau and colleagues combined measurements from several distances to disting
 
 | Implementation | Measurement | Role in this study |
 | --- | --- | --- |
-| Noise-weighted model (Claude Fable) | Linked phase and absorption using a fixed ratio and estimated the noise at each distance. | Implemented the single-material approximation and designed the planted-signal test. |
-| Main reconstruction (Codex) | Tested separate phase and absorption estimates, then implemented the single-material calculation with equal noise weights. | Produced the reconstructions and the comparisons across angles, depths and control patches in Section 5. |
-| Reference detector (AGY Carbon) | Alternative surface and texture detector. | Reference code only. No detector scores enter the reported results. |
+| Noise-weighted model (Claude Fable 5.2) | Linked phase and absorption using a fixed ratio and estimated the noise at each distance. | Implemented the single-material approximation and designed the planted-signal test. |
+| Main reconstruction (GPT-6.3 Astra) | Tested separate phase and absorption estimates, then implemented the single-material calculation with equal noise weights. | Produced the reconstructions and the comparisons across angles, depths and control patches in Section 5. |
+| Reference detector (Google Gemini Carbon) | Alternative surface and texture detector. | Reference code only. No detector scores enter the reported results. |
 
 
 We first tried to estimate two effects separately at each angle. Absorption weakens the transmitted beam. A phase shift changes the position of the wave crests. We used the weak-object equations described in references 7 and 8. On the first patch, neither estimate agreed reliably between the two groups of views.
@@ -144,6 +168,8 @@ We used [first-pass winding maps](https://github.com/ArcheyChen/herculaneum-firs
 We sampled nine positions from −69.12 to +69.12 µm along each normal, separated by two CT voxels (17.28 µm). Zero is the mapped surface. The sign follows the mesh orientation. A peak at +34.56 µm does not imply a 34.56 µm layer of ink or even establish which face carries the writing.
 
 ### 4.5 Change the viewing direction
+
+[Adjust the viewing angle in the interactive report](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/#view-angle)
 
 <a href="figures/viewing-angle.svg"><img align="left" width="420" src="figures/viewing-angle.svg" alt="Face-on and edge-on X-rays at a papyrus surface. The 85° beam is 5° above the paper."></a>
 
@@ -201,21 +227,27 @@ At +34.56 µm the upper arm of the C changed from +3.0 near face-on to −13.0 a
 
 At the selected angle and offset, the C’s upper arm gave the largest positive score in both halves. With the halves combined, the highest scores were +49.5 in Blank and +44.1 in Blank Difficult. Allowing each control to take its most positive score across nine offsets raised those values to +199.1 for Blank 1 at 0 µm and +202.8 for D2 at −69.12 µm, the edge of our search.
 
-The controls also showed strong or variable contrast. D4 was consistently darker than its flanks (−178.2 overall, −105 and −252 in the halves). Blank 2 changed sign, from +117 to −210. These examples show why a large contrast alone cannot establish that a strip contains ink.
-
 ![Edge-on contrast against five quiet patches](figures/blank.png)
 
 *Figure 2a. The upper arm and five Blank patches. Each panel spans approximately 1.02 × 1.35 mm. The black outline encloses the test strip. Cyan outlines mark the two flanks. Both heatmaps use the scaled contrast units of Section 4.6, with colours capped at ±350. Warm colours indicate values above the local flank average.*
+
+#### Challenging the upper arm with ridges and cracks
+
+The controls also showed strong or variable contrast. D4 was consistently darker than its flanks (−178.2 overall, −105 and −252 in the halves). Blank 2 changed sign, from +117 to −210. These examples show why a large contrast alone cannot establish that a strip contains ink.
 
 ![Edge-on contrast against five difficult patches](figures/blank-difficult.png)
 
 *Figure 2b. The same upper arm and five Blank Difficult patches at the same scale and offset as Figure 2a. The red band extends beyond the proposed upper arm. In D4, a broad blue band crosses the test strip.*
 
+The bright band continued beyond the proposed stroke. We checked whether the centre and side strips followed comparable papyrus surfaces in the reference CT. All three fell short of the coverage required for that check. We can report a contrast difference at a fixed offset. We cannot tell how much of it came from sampling a ridge at different heights.
+
+#### How much did the depth of the measurement matter?
+
 ![Upper arm versus ten comparison patches](comparison.png)
 
 *Figure 2c. Bars give contrast at +34.56 µm in the units of Section 4.6. The last column gives the most positive score across nine offsets, even when all nine were negative. The highest control scores occurred at 0 µm for Blank 1 and −69.12 µm for D2.*
 
-The bright band continued beyond the proposed stroke. We checked whether the centre and side strips followed comparable papyrus surfaces in the reference CT. All three fell short of the coverage required for that check. We can report a contrast difference at a fixed offset. We cannot tell how much of it came from sampling a ridge at different heights.
+At the selected offset, the strongest quiet patch scored +49.5 and the strongest difficult patch +44.1. When we allowed each patch to choose its strongest offset, those values rose to +199.1 and +202.8. A comparison at one fixed depth can understate the contrast of ordinary papyrus.
 
 ### 5.4 Did the signal follow the whole curve?
 
@@ -241,7 +273,7 @@ We tested 6 m alone as the single-distance baseline. It scored +353.8 on the upp
 
 We found no advantage for this four-distance calculation over 6 m alone on these tests. We did not compare the full set of results with 0.9, 3 or 10 m individually.
 
-## 6. What the experiment tells us
+## 6. Discussion and limitations
 
 Viewing the upper arm edge-on amplified its contrast. It also made the response of some other parts of the C less consistent. We had fewer face-on views for the quiet controls and tested the difficult controls only edge-on. The data therefore cannot establish an optimal angle for ink detection. A fibre, fold or neighbouring sheet could also produce a strong band, and a narrow range of angles can stretch it into a streak.
 
@@ -251,7 +283,7 @@ The four-distance estimate includes the 6 m measurements. Under our model the 6 
 
 One question remains about how we combined the distances. We assumed equal noise at each distance. Comparing that choice with weights based on measured noise, using identical views and independently labelled patches, would show whether weighting improves discrimination.
 
-## 7. What would help next?
+## 7. Validation and data requirements
 
 We have two questions. Did the bright band on the upper arm come from ink? Did the other three distances tell us anything we could not learn from 6 m alone? The first needs independently verified writing. We can start investigating the second with the scans we already have.
 
@@ -307,7 +339,19 @@ The upper arm of a possible C stood out against ten comparison patches when view
 
 Combining four distances showed no clear advantage over 6 m alone in these tests. The next step is to establish whether the extra views reveal anything beyond ordinary sheet structure and whether that information helps recover independently confirmed writing at the scan quality already available.
 
-## References and data
+## Data and archive availability
+
+This manuscript revises the presentation of the [original research report archived on Zenodo](https://doi.org/10.5281/zenodo.25851610) (DOI 10.5281/zenodo.25851610, 31 December 2026). The measurements, comparisons and conclusions are unchanged. The [interactive edition](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/) includes the viewing-angle illustration.
+
+The [Vesuvius Challenge catalogue](https://scrollprize.org/data_browser/PHerc0175A) provides the projections and reference volume. The [first-pass winding maps](https://github.com/ArcheyChen/herculaneum-first-pass-sheets) supply sheet coordinates. Supplement D lists acquisition identifiers, sources, credits and licensing terms.
+
+The [companion archive](https://escargot-studio.github.io/vesuvius-unbound/research/carbon-to-carbon-detection-holotomography/saved-comparisons.zip) contains saved measurements and a Python script to recompute the reported comparisons. It excludes the raw reconstruction pipeline and calibration files.
+
+### Supplementary material
+
+After the references, Supplement A gives instructions for reproducing the scores. Supplement B works through the calculations for two candidates. Supplement C describes checks for an independent repeat. Supplement D identifies the source data.
+
+## References
 
 1. Vesuvius Challenge (accessed 31 December 2026). [Open problems in reading the Herculaneum scrolls](https://scrollprize.org/from_ash_to_text). See the discussion of sample-to-detector distance and the images of hollow papyrus cells.
 

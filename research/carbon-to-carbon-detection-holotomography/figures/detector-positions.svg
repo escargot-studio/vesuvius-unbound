@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif" viewBox="0 0 760 216" role="img" aria-label="X-rays cross a rolled scroll and travel to one of four detector positions.">
+<rect width="760" height="216" fill="#103237"/><path d="M10 75H730M10 108H730M10 141H730" stroke="#7fb8a7" stroke-width="1.6" stroke-dasharray="6 5"/>
+<g stroke="#edd7a1" stroke-width="4" fill="#113933"><circle cx="88" cy="108" r="56"/>
+<path fill="none" d="M86 108c8-10 20 5 10 13c-20 14-37-15-22-30c24-24 58 8 43 34c-19 34-73 10-64-28c13-54 90-40 80 21"/></g>
+<g stroke="#73978c" stroke-width="3"><path d="M196 43V173M319 43V173M495 43V173M730 43V173"/></g>
+<path id="beam" d="M145 71L495 55V161L145 145Z" fill="#ffb371" opacity=".2"/>
+<path id="detector" d="M495 40V176" stroke="#ffb371" stroke-width="9"/>
+<g text-anchor="middle" fill="#f5eeda" font-size="22" font-family="system-ui"><text x="88" y="205">Scroll</text><text x="196" y="205">0.9 m</text><text x="319" y="205">3 m</text><text x="495" y="205">6 m</text><text x="730" y="205">10 m</text></g>
+</svg>
